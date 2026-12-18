@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BlindTaco's Bingo Site</title>
+  <link rel="icon" type="image/png" sizes="32x32" href="img/icon-32.png">
+  <link rel="icon" href="favicon.ico" sizes="any">
+  <link rel="apple-touch-icon" href="img/icon-180.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="page" class="wide">
+<header class="hero">
+  <div class="hero-inner">
+    <a class="brand-link" href="index.html">BlindTaco's Bingo Site</a>
+    <a class="back" href="index.html">← All boards</a>
+    <div class="hero-row">
+      <div>
+        <h1 id="title"></h1>
+        <p id="meta"></p>
+      </div>
+      <div class="actions" id="actions"></div>
+    </div>
+  </div>
+</header>
+<main class="wrap">
+  <div class="board-wrap" id="board-wrap">
+    <div class="pointsbar" id="pointsbar" hidden></div>
+    <div class="banner" id="banner" hidden></div>
+    <div class="bgrid" id="grid"></div>
+  </div>
+</main>
+</div>
+
+<dialog id="cell-dlg" aria-labelledby="cell-title">
+  <div class="sheet">
+    <h2 id="cell-title"></h2>
+    <img class="preview" id="preview" alt="" hidden>
+    <div class="actions">
+      <label class="btn" for="photo-in" id="photo-label">Add photo</label>
+      <input type="file" id="photo-in" accept="image/*" hidden>
+      <button class="btn danger" type="button" id="photo-rm" hidden>Remove photo</button>
+    </div>
+    <p class="hint" id="photo-err" hidden></p>
+    <div class="field" id="done-wrap">
+      <label class="check"><input type="checkbox" id="m-done"><span>Mark as done</span></label>
+      <p class="hint" id="done-hint"></p>
+    </div>
+    <fieldset class="field" id="bonus-wrap" hidden>
+      <legend>Bonus points</legend>
+      <div class="seg" id="bonus-seg"></div>
+    </fieldset>
+    <fieldset class="field" id="media-wrap" hidden>
+      <legend>What did you watch or read?</legend>
+      <div class="seg" id="media-seg"></div>
+      <div class="amt-row" id="amt-row" hidden>
+        <input type="number" id="m-amt" min="0" step="any" inputmode="decimal" aria-label="Amount">
+        <span id="amt-unit"></span>
+        <span class="hint" id="amt-pts"></span>
+      </div>
+    </fieldset>
+    <div class="row"><button class="btn primary" type="button" id="cell-done">Done</button></div>
+  </div>
+</dialog>
+
+<dialog id="dc-dlg" aria-labelledby="dc-title">
+  <form class="sheet" id="dc-form" method="dialog" novalidate>
+    <h2 id="dc-title">Post to Discord</h2>
+    <div class="field">
+      <label for="dc-hook">Discord webhook URL</label>
+      <input type="text" id="dc-hook" placeholder="https://discord.com/api/webhooks/..." autocomplete="off" spellcheck="false">
+      <p class="hint">Saved in this browser only. Anyone who has this link can post in that channel, so don't share it.</p>
+      <details class="help">
+        <summary>How do I get a webhook?</summary>
+        <ol>
+          <li>In Discord, open the channel you want to post in and click its gear icon (Edit Channel).</li>
+          <li>Go to Integrations, then Webhooks, then New Webhook.</li>
+          <li>Name it (like “Bingo Bot”), make sure the channel is right, and click Copy Webhook URL.</li>
+          <li>Paste it above. You need the Manage Webhooks permission in that server, so ask an admin if you don't see Integrations.</li>
+        </ol>
+      </details>
+    </div>
+    <p class="hint" id="dc-as"></p>
+    <div class="field">
+      <label for="dc-square">Square to post about</label>
+      <select id="dc-square"></select>
+    </div>
+    <div class="field">
+      <label for="dc-msg">Message</label>
+      <textarea id="dc-msg" maxlength="1500" style="min-height:84px"></textarea>
+    </div>
+    <label class="check"><input type="checkbox" id="dc-img" checked><span>Attach a picture of the board</span></label>
+    <p class="hint" id="dc-status" role="status" hidden></p>
+    <div class="row">
+      <button class="btn" type="button" id="dc-cancel">Cancel</button>
+      <button class="btn primary" type="submit" id="dc-post">Post to Discord</button>
+    </div>
+  </form>
+</dialog>
+
+<script src="js/storage.js"></script>
+<script src="js/settings.js"></script>
+<script src="js/board.js"></script>
+</body>
+</html>

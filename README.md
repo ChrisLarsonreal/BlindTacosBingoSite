@@ -1,0 +1,28 @@
+# BlindTaco's Bingo Site
+
+A static site with no build step: `index.html` (your boards, saved lists, new board form) and `board.html` (one board).
+
+## Put it on GitHub Pages
+
+1. Create a new GitHub repository and upload everything in this folder, keeping the `css` and `js` folders.
+2. In the repository, open Settings, then Pages.
+3. Under Build and deployment, choose "Deploy from a branch", pick `main` and `/ (root)`, and save.
+4. After a minute your site is at `https://<your-username>.github.io/<repo-name>/`.
+
+Cloudflare Pages and Netlify also work: drag the folder in and you are done.
+
+## Where your data lives
+
+Boards, lists and photos are saved in the browser you use, on that device only. They are not on GitHub and do not sync between your phone and PC. Clearing the site's data in your browser deletes them. Use "Save as image" on a finished board to keep a copy.
+
+## Post to Discord
+
+The "Post to Discord" button on a confirmed board sends a message and a picture of the board to a Discord channel through a webhook.
+
+1. In Discord, open the channel's settings (gear icon), then Integrations, then Webhooks, then New Webhook.
+2. Name it, check the channel, and click Copy Webhook URL.
+3. On a board, click Post to Discord and paste the link. It is saved in that browser only, never in the site's files, so it is not exposed on GitHub.
+
+A webhook is used instead of a bot token on purpose: everything on a GitHub Pages site is public, so a bot token placed in it could be stolen and abused. A webhook can post a message with a picture but can't do anything else. Each person who uses the site pastes their own link once per browser. If a webhook link ever leaks, delete it in Discord's Webhooks settings and make a new one.
+
+In your message you can use `{user}`, `{square}`, `{board}`, `{points}` and `{change}`. The default is `{user} completed {square} on {board}!`.

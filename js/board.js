@@ -1,0 +1,438 @@
+/* Board page: draft (reshuffle, confirm) and confirmed (photos, done marks, bonuses, points, bingo, shapes, save as image). */
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var id = new URLSearchParams(location.search).get("id");
+  var board = id && Store.boards.get(id);
+  var urls = {};      // photo id -> object URL
+  var openIdx = null; // square open in the dialog
+
+  function el(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text != null) e.textContent = text;
+    return e;
+  }
+  function st(i) { return (board.state[i] = board.state[i] || {}); }
+  function save() { Store.boards.save(board); }
+  function sys() { return Store.points.get(board.pointsId); }
+  function isFree(i) { return board.cells[i] === null; }
+  function isCustomCenter(i) { return Store.centerMode(board) === "custom" && i === Store.centerIndex(board); }
+
+  /* run a change, remember how many points it added or took away, save and redraw */
+  var dialogBase = null; // total when the open square's dialog started, so a square's tile, bonus, bingo and full-board points add up as one change
+  function commit(change) {
+    var before = Store.stats(board, sys()).total, ci = openIdx, wasDone = ci !== null && Store.isDone(board, ci);
+    change();
+    if (ci !== null) {
+      var nowDone = Store.isDone(board, ci), cs = st(ci);
+      if (!wasDone && nowDone) cs.doneAt = Date.now(); else if (wasDone && !nowDone) delete cs.doneAt;
+    }
+    var after = Store.stats(board, sys()).total, base = dialogBase !== null ? dialogBase : before;
+    if (dialogBase !== null || after !== before) board.lastDelta = after - base;
+    if (openIdx !== null && dialogBase !== null) board.lastSquare = openIdx;
+    save(); render();
+  }
+
+  if (!board) {
+    $("title").textContent = "Board not found";
+    $("meta").textContent = "It may have been deleted, or it was made in a different browser.";
+    return;
+  }
+  board.state = board.state || {};
+  document.title = board.name + " · BlindTaco's Bingo Site";
+
+  function photoUrl(pid) {
+    if (urls[pid]) return Promise.resolve(urls[pid]);
+    return Store.photos.get(pid).then(function (blob) {
+      if (!blob) return null;
+      return (urls[pid] = URL.createObjectURL(blob));
+    });
+  }
+
+  /* ----- render ----- */
+  function render() {
+    var confirmed = board.status === "confirmed", sh = Store.shapeOf(board), ps = sys();
+    $("title").textContent = board.name;
+    $("meta").textContent = board.size + "×" + board.size + " · " + Store.centerLabel(board) + (confirmed ? "" : " · Draft");
+    var S = Settings.get();
+    $("page").classList.toggle("board-confirmed", confirmed);
+    $("page").classList.toggle("hide-bonus", !S.showBonus);
+    $("page").classList.toggle("hide-done-text", !S.showDoneText);
+    $("board-wrap").style.setProperty("--ar", sh.ar);
+
+    /* header controls */
+    var act = $("actions"); act.textContent = "";
+    var pick = el("label", "shape-pick", "Shape "); pick.setAttribute("for", "shape-sel");
+    var sel = el("select"); sel.id = "shape-sel";
+    Object.keys(Store.shapes).forEach(function (k) {
+      var o = el("option", null, Store.shapes[k].label); o.value = k; if ((board.shape || "square") === k) o.selected = true;
+      sel.append(o);
+    });
+    sel.addEventListener("change", function () { board.shape = sel.value; save(); render(); });
+    pick.append(sel);
+    var opts = el("div", "act-group opts"); opts.append(pick); act.append(opts);
+
+    var allPts = Store.points.all();
+    if (allPts.length) {
+      var pp = el("label", "shape-pick", "Points "); pp.setAttribute("for", "pts-sel");
+      var psel = el("select"); psel.id = "pts-sel";
+      var none = el("option", null, "None"); none.value = ""; psel.append(none);
+      allPts.forEach(function (x) { var o = el("option", null, x.name); o.value = x.id; if (board.pointsId === x.id) o.selected = true; psel.append(o); });
+      psel.addEventListener("change", function () { board.pointsId = psel.value; board.lastDelta = 0; save(); render(); });
+      pp.append(psel); opts.append(pp);
+    }
+
+    var mainb = el("div", "act-group"); act.append(mainb);
+    if (!confirmed) {
+      var rs = el("button", "btn", "Reshuffle"); rs.type = "button";
+      rs.addEventListener("click", function () {
+        board.cells = Store.buildCells(board.items, board.size, Store.centerMode(board), board.centerText); save(); render();
+      });
+      var cf = el("button", "btn primary", "Confirm board"); cf.type = "button";
+      cf.addEventListener("click", function () { board.status = "confirmed"; save(); render(); });
+      mainb.append(rs, cf);
+    } else {
+      var dc = el("button", "btn primary", "Post to Discord"); dc.type = "button";
+      dc.addEventListener("click", openDiscord);
+      var img = el("button", "btn", "Save as image"); img.type = "button";
+      img.addEventListener("click", saveImage);
+      mainb.append(dc, img);
+    }
+    var ico = el("div", "act-group icons"); act.append(ico);
+    var GEAR = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>';
+    var TRASH = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v6M14 11v6"/></svg>';
+    var setb = el("button", "icon-btn"); setb.type = "button"; setb.innerHTML = GEAR;
+    setb.title = "Settings"; setb.setAttribute("aria-label", "Settings");
+    setb.addEventListener("click", function () { Settings.open(); });
+    var del = el("button", "icon-btn"); del.type = "button"; del.innerHTML = TRASH;
+    del.title = "Delete board"; del.setAttribute("aria-label", "Delete board");
+    del.addEventListener("click", function () {
+      if (del.dataset.armed) { Store.boards.remove(board.id); location.href = "index.html"; return; }
+      del.dataset.armed = 1; del.textContent = "Confirm delete"; del.classList.add("danger"); del.title = "Click again to delete";
+      setTimeout(function () { if (del.isConnected) { delete del.dataset.armed; del.innerHTML = TRASH; del.classList.remove("danger"); del.title = "Delete board"; } }, 4000);
+    });
+    ico.append(del, setb);
+
+    /* points bar and banner */
+    var stats = Store.stats(board, ps), won = confirmed ? stats.lines : [], winSet = {};
+    won.forEach(function (l) { l.forEach(function (i) { winSet[i] = 1; }); });
+    var pb = $("pointsbar"); pb.hidden = !ps; pb.textContent = "";
+    if (ps) {
+      var big = el("span", "pts-big", stats.total + " Points");
+      pb.append(big);
+      if (typeof board.lastDelta === "number" && board.lastDelta !== 0)
+        pb.append(" ", el("span", "delta " + (board.lastDelta > 0 ? "up" : "down"), "(" + Store.fmtDelta(board.lastDelta) + ")"));
+      var parts = [stats.done + (stats.done === 1 ? " tile +" : " tiles +") + stats.tile];
+      if (stats.media) parts.push("watched +" + stats.media);
+      if (stats.bonus) parts.push("bonus +" + stats.bonus);
+      if (stats.lines.length) parts.push(stats.lines.length + (stats.lines.length === 1 ? " bingo +" : " bingos +") + stats.bingoPts);
+      if (stats.full) parts.push("full board +" + stats.fullPts);
+      if (S.showBreakdown) pb.append(el("span", "pts-break", parts.join(" · ")));
+    }
+    var ban = $("banner"); ban.hidden = false; ban.className = "banner";
+    if (!confirmed) ban.textContent = "This board is a draft. Press Reshuffle until you like it, then press Confirm board. After you confirm, you can add photos and mark squares, but not reshuffle.";
+    else if (won.length) { ban.classList.add("win"); ban.textContent = won.length === 1 ? "BINGO!" : "BINGO × " + won.length; }
+    else {
+      var m = 0, total = 0;
+      board.cells.forEach(function (t, k) { if (t !== null) { total++; if (Store.isDone(board, k)) m++; } });
+      ban.textContent = m + " of " + total + " squares done. Tap a square to add a photo or mark it. A photo counts as done.";
+    }
+
+    /* grid */
+    var g = $("grid"); g.textContent = "";
+    g.style.setProperty("--n", board.size); g.dataset.shape = board.shape || "square";
+    var inner = el("div", "gridin"); g.append(inner);
+    board.cells.forEach(function (text, i) {
+      var s = st(i), b = el("button", "cell"); b.type = "button";
+      var free = text === null, label = free ? "FREE" : text;
+      if (free || isCustomCenter(i)) b.classList.add("center");
+      if (free) b.classList.add("free");
+      b.setAttribute("aria-label", label + (Store.isDone(board, i) ? ", done" : ""));
+      if (s.photo) {
+        b.classList.add("has-photo");
+        var im = document.createElement("img"); im.alt = ""; b.append(im);
+        photoUrl(s.photo).then(function (u) { if (u) im.src = u; });
+        b.append(el("span", "cap", label));
+      } else b.append(el("span", "txt", label));
+      if (Store.isGreen(s)) b.classList.add("green");
+      if (!free && Store.isDone(board, i)) b.classList.add("is-done");
+      var badge = el("span", "badge", "✓"); badge.setAttribute("aria-hidden", "true"); b.append(badge);
+      var ct = Store.chipText(ps, s);
+      if (ct) b.append(el("span", "chip", ct));
+      if (confirmed) b.addEventListener("click", function () { openCell(i); });
+      else b.disabled = true;
+      inner.append(b);
+    });
+  }
+
+  /* ----- square dialog ----- */
+  var dlg = $("cell-dlg");
+  function openCell(i) {
+    openIdx = i; dialogBase = Store.stats(board, sys()).total;
+    $("cell-title").textContent = isFree(i) ? "Free space" : board.cells[i];
+    $("photo-err").hidden = true;
+    syncDialog(); dlg.showModal();
+  }
+  function syncDialog() {
+    var s = st(openIdx), pv = $("preview"), free = isFree(openIdx), ps = sys();
+    $("photo-label").textContent = s.photo ? "Replace photo" : "Add photo";
+    $("photo-rm").hidden = !s.photo;
+    pv.hidden = !s.photo;
+    if (s.photo) photoUrl(s.photo).then(function (u) { if (u) pv.src = u; });
+    $("done-wrap").hidden = free || !!s.photo;   // photo squares are done on their own, so no checkbox
+    $("m-done").checked = Store.isGreen(s);
+    $("done-hint").textContent = s.photo ? "A photo already counts as done. Tick this only if you also want the green highlight." : "";
+    syncMedia();
+    var bw = $("bonus-wrap"), hasBonus = !free && ps && ps.bonuses && ps.bonuses.length;
+    bw.hidden = !hasBonus;
+    if (hasBonus) {
+      var seg = $("bonus-seg"); seg.textContent = "";
+      var opts = [{ id: "", name: "No bonus" }].concat(ps.bonuses.map(function (x) { return { id: x.id, name: x.name + " +" + x.points }; }));
+      opts.forEach(function (o, k) {
+        var r = document.createElement("input"); r.type = "radio"; r.name = "bonus"; r.id = "bn" + k; r.value = o.id;
+        r.checked = (s.bonus || "") === o.id;
+        r.addEventListener("change", function () {
+          var i = openIdx; commit(function () { st(i).bonus = o.id || null; });
+        });
+        var l = el("label", null, o.name); l.setAttribute("for", r.id);
+        seg.append(r, l);
+      });
+    }
+  }
+  function syncMedia() {
+    var s = st(openIdx), ps = sys(), free = isFree(openIdx), has = !free && ps && ps.mediaOn === true && ps.media && ps.media.length;
+    $("media-wrap").hidden = !has;
+    if (!has) return;
+    var seg = $("media-seg"); seg.textContent = "";
+    [{ id: "", name: "None" }].concat(ps.media).forEach(function (m, k) {
+      var r = document.createElement("input"); r.type = "radio"; r.name = "media"; r.id = "md" + k; r.value = m.id;
+      r.checked = (s.kind || "") === m.id;
+      r.addEventListener("change", function () {
+        var i = openIdx; commit(function () { st(i).kind = m.id || null; }); showAmt();
+        if (m.id) $("m-amt").focus();
+      });
+      var l = el("label", null, m.name); l.setAttribute("for", r.id); seg.append(r, l);
+    });
+    $("m-amt").value = s.amount || "";
+    showAmt();
+  }
+  function showAmt() {
+    var s = st(openIdx), ps = sys(), mo = ps && ps.mediaOn === true && (ps.media || []).filter(function (x) { return x.id === s.kind; })[0];
+    $("amt-row").hidden = !mo;
+    if (!mo) return;
+    $("amt-unit").textContent = mo.unit;
+    var n = +s.amount || 0, p = Store.mediaPts(mo, n);
+    $("amt-pts").textContent = n > 0 ? "= +" + p + (p === 1 ? " point" : " points") + (Store.isDone(board, openIdx) ? "" : " (counts once the square is done)") : "";
+  }
+  $("m-amt").addEventListener("input", function () {
+    var i = openIdx, v = Math.max(0, +this.value || 0);
+    commit(function () { st(i).amount = v || null; }); showAmt();
+  });
+  $("m-done").addEventListener("change", function () {
+    var i = openIdx, on = this.checked; commit(function () { st(i).mark = on ? "green" : null; }); showAmt();
+  });
+  $("photo-in").addEventListener("change", function () {
+    var f = this.files[0]; this.value = "";
+    if (!f) return;
+    var i = openIdx, old = st(i).photo;
+    Store.photos.put(f).then(function (pid) {
+      commit(function () { st(i).photo = pid; });
+      if (old) { Store.photos.remove(old); delete urls[old]; }
+      syncDialog();
+    }).catch(function () {
+      var e = $("photo-err"); e.hidden = false;
+      e.textContent = "That image couldn't be read. Try a JPG or PNG.";
+    });
+  });
+  $("photo-rm").addEventListener("click", function () {
+    var i = openIdx, s = st(i); if (!s.photo) return;
+    Store.photos.remove(s.photo); delete urls[s.photo];
+    commit(function () { s.photo = null; }); syncDialog();
+  });
+  $("cell-done").addEventListener("click", function () { dlg.close(); });
+  dlg.addEventListener("close", function () { dialogBase = null; });
+
+  /* ----- save as image ----- */
+  function wrapLines(ctx, text, maxW) {
+    var words = text.split(/\s+/), lines = [], cur = "";
+    words.forEach(function (w) {
+      var t = cur ? cur + " " + w : w;
+      if (ctx.measureText(t).width <= maxW || !cur) cur = t; else { lines.push(cur); cur = w; }
+    });
+    if (cur) lines.push(cur);
+    return lines;
+  }
+  /* Draws the board the way the page shows it: cream paper, red frame with a navy outline and shadow,
+     white squares (spread to fill the frame), photos with captions, green marks, and bonus tags. */
+  function boardBlob() {
+    var S = Settings.get(), ps = sys();
+    var n = board.size, TW = 240, TH = Math.round(240 * Store.shapeOf(board).h), k = TW / 160;
+    var GAP = Math.round(10 * k), PAD = Math.round(14 * k), BORDER = Math.round(4 * k), FR = Math.round(24 * k), CR = Math.round(10 * k);
+    var SH = Math.round(8 * k), M = Math.round(24 * k);
+    var inner = Math.max(n * TW + (n - 1) * GAP, n * TH + (n - 1) * GAP) + PAD * 2;   // square inside the border
+    var frame = inner + BORDER * 2, CW = frame + M * 2, CH = CW;
+    var gx = n > 1 ? Math.max(GAP, (inner - PAD * 2 - n * TW) / (n - 1)) : 0;
+    var gy = n > 1 ? Math.max(GAP, (inner - PAD * 2 - n * TH) / (n - 1)) : 0;
+    var fx = M, fy = M, ox = fx + BORDER + PAD, oy = fy + BORDER + PAD;
+    var cv = document.createElement("canvas"); cv.width = CW; cv.height = CH;
+    var ctx = cv.getContext("2d");
+    var FONT = '"DM Sans", system-ui, sans-serif';
+
+    /* transparent background: nothing is painted behind the frame */
+    /* frame with offset shadow */
+    ctx.fillStyle = "#10243a"; ctx.beginPath(); ctx.roundRect(fx + SH, fy + SH, frame, frame, FR); ctx.fill();
+    ctx.fillStyle = "#e5383b"; ctx.strokeStyle = "#10243a"; ctx.lineWidth = BORDER;
+    ctx.beginPath(); ctx.roundRect(fx + BORDER / 2, fy + BORDER / 2, frame - BORDER, frame - BORDER, FR - BORDER / 2); ctx.fill(); ctx.stroke();
+
+    var jobs = board.cells.map(function (t, i) {
+      var st0 = board.state[i] || {};
+      if (!st0.photo) return Promise.resolve(null);
+      return Store.photos.get(st0.photo).then(function (bl) { return bl ? createImageBitmap(bl) : null; }).catch(function () { return null; });
+    });
+    var fontReady = document.fonts && document.fonts.load
+      ? Promise.all([document.fonts.load('600 20px "DM Sans"'), document.fonts.load('700 20px "DM Sans"')]).catch(function () {}) : Promise.resolve();
+    return Promise.all([Promise.all(jobs), fontReady]).then(function (res) {
+      var bmps = res[0];
+      board.cells.forEach(function (text, i) {
+        var st0 = board.state[i] || {}, green = Store.isGreen(st0), done = Store.isDone(board, i), bmp = bmps[i];
+        var free = text === null, label = free ? "FREE" : text, special = free || isCustomCenter(i);
+        var x = ox + (i % n) * (TW + gx), y = oy + Math.floor(i / n) * (TH + gy);
+        var hideText = !free && done && !S.showDoneText;
+        ctx.save();
+        ctx.beginPath(); ctx.roundRect(x, y, TW, TH, CR); ctx.clip();
+        ctx.fillStyle = special ? "#ffc233" : "#ffffff"; ctx.fillRect(x, y, TW, TH);
+        if (bmp) {
+          var sc = Math.max(TW / bmp.width, TH / bmp.height), dw = bmp.width * sc, dh = bmp.height * sc;
+          ctx.drawImage(bmp, x + (TW - dw) / 2, y + (TH - dh) / 2, dw, dh);
+        }
+        ctx.textAlign = "center"; ctx.textBaseline = "alphabetic";
+        if (bmp && !hideText) {
+          var cf = Math.max(12, Math.round(TW * 0.09)); ctx.font = "700 " + cf + "px " + FONT;
+          var cl = wrapLines(ctx, label, TW - 20).slice(0, 4), clh = cf * 1.2;
+          ctx.lineJoin = "round"; ctx.lineWidth = 3 * k * 1.5; ctx.strokeStyle = "#10243a"; ctx.fillStyle = "#fff";
+          cl.forEach(function (l, j) {
+            var ty = y + TH - 8 * k - (cl.length - 1 - j) * clh - cf * 0.22;
+            ctx.strokeText(l, x + TW / 2, ty); ctx.fillText(l, x + TW / 2, ty);
+          });
+        } else if (!bmp && !hideText) {
+          var fs = free ? Math.round(TW * 0.16) : Math.round(TW * 0.11);
+          ctx.font = (free ? "800 " : "600 ") + fs + "px " + FONT;
+          var ls = wrapLines(ctx, label, TW - 20).slice(0, 5), lh = fs * 1.2;
+          ctx.fillStyle = "#10243a";
+          var top = y + TH / 2 - (ls.length * lh) / 2 + fs * 0.88;
+          ls.forEach(function (l, j) { ctx.fillText(l, x + TW / 2, top + j * lh); });
+        }
+        if (green) {
+          ctx.fillStyle = "rgba(31,170,90,.36)"; ctx.fillRect(x, y, TW, TH);
+          ctx.strokeStyle = "#1faa5a"; ctx.lineWidth = 5 * k * 2; ctx.strokeRect(x, y, TW, TH);
+        }
+        ctx.restore();
+        if (green) {
+          var br = 13 * k, bx = x + TW - 6 * k - br, by = y + 6 * k + br;
+          ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(bx, by, br + 2 * k, 0, 7); ctx.fill();
+          ctx.fillStyle = "#1faa5a"; ctx.beginPath(); ctx.arc(bx, by, br, 0, 7); ctx.fill();
+          ctx.strokeStyle = "#fff"; ctx.lineWidth = 2.6 * k; ctx.lineCap = "round"; ctx.lineJoin = "round"; ctx.beginPath();
+          ctx.moveTo(bx - br * 0.42, by + br * 0.02); ctx.lineTo(bx - br * 0.1, by + br * 0.36); ctx.lineTo(bx + br * 0.46, by - br * 0.32); ctx.stroke();
+        }
+        var bo = S.showBonus && Store.chipText(ps, st0);
+        if (bo) {
+          bo = { name: bo };
+          var chf = Math.round(10.9 * k); ctx.font = "700 " + chf + "px " + FONT; ctx.textAlign = "left"; ctx.textBaseline = "middle";
+          var maxW = TW * 0.7 - 14 * k, tx = bo.name;
+          while (tx.length > 1 && ctx.measureText(tx).width > maxW) tx = tx.slice(0, -1);
+          if (tx !== bo.name) tx = tx.replace(/\s+$/, "") + "…";
+          var cw = ctx.measureText(tx).width + 14 * k, chh = chf * 1.4, cx = x + 6 * k, cy = y + 6 * k;
+          ctx.fillStyle = "#10243a"; ctx.beginPath(); ctx.roundRect(cx, cy, cw, chh, chh / 2); ctx.fill();
+          ctx.fillStyle = "#fff"; ctx.fillText(tx, cx + 7 * k, cy + chh / 2 + 1);
+        }
+      });
+      return new Promise(function (resolve) { cv.toBlob(resolve, "image/png"); });
+    });
+  }
+  function saveImage() {
+    boardBlob().then(function (blob) {
+      var a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = (board.name.replace(/[^\w\- ]+/g, "").trim() || "bingo") + ".png";
+      document.body.append(a); a.click(); a.remove();
+      setTimeout(function () { URL.revokeObjectURL(a.href); }, 2000);
+    });
+  }
+
+  /* ----- post to Discord (webhook) ----- */
+  var DK = "bingo.discord.v1", ddlg = $("dc-dlg");
+  function dcLoad() { try { return JSON.parse(localStorage.getItem(DK) || "{}"); } catch (e) { return {}; } }
+  function dcSave(o) { try { localStorage.setItem(DK, JSON.stringify(o)); } catch (e) {} }
+  var dcEdited = false;
+  function dcDefault() {
+    var i = +$("dc-square").value;
+    return (Settings.get().name || "Someone") + " completed \"" + (board.cells[i] === null ? "FREE" : board.cells[i]) + "\" on " + board.name + "!";
+  }
+  function dcText() { return $("dc-msg").value.slice(0, 1900); }
+  function dcPreview() { if (!dcEdited) $("dc-msg").value = dcDefault(); }
+  function dcStatus(msg, bad) {
+    var p = $("dc-status"); p.hidden = !msg; p.textContent = msg || ""; p.style.color = bad ? "var(--danger)" : "";
+  }
+  function openDiscord() {
+    var saved = dcLoad(), sel = $("dc-square"); sel.textContent = "";
+    var first = -1;
+    board.cells.forEach(function (t, i) {
+      if (t === null) return;
+      var o = el("option", null, (Store.isDone(board, i) ? "✓ " : "") + t); o.value = i; sel.append(o);
+      if (first < 0) first = i;
+    });
+    /* pick the square completed most recently (by time), else the last one changed */
+    var latest = -1, latestAt = 0;
+    board.cells.forEach(function (t, i) {
+      var d = board.state[i] && board.state[i].doneAt;
+      if (t !== null && d && Store.isDone(board, i) && d > latestAt) { latest = i; latestAt = d; }
+    });
+    if (latest < 0 && typeof board.lastSquare === "number" && board.cells[board.lastSquare] !== null && Store.isDone(board, board.lastSquare)) latest = board.lastSquare;
+    sel.value = latest >= 0 ? latest : first;
+    var nm = Settings.get().name;
+    $("dc-as").textContent = nm ? "Posting as " + nm + ". Change your name in Settings." : "Add your name in Settings so posts say who completed it. For now it will say “Someone”.";
+    $("dc-hook").value = saved.webhook || "";
+    $("dc-img").checked = Settings.get().discordImage;
+    dcEdited = false; dcStatus(""); dcPreview(); $("dc-post").disabled = false;
+    ddlg.showModal();
+    (saved.webhook ? $("dc-msg") : $("dc-hook")).focus();
+  }
+  $("dc-msg").addEventListener("input", function () { dcEdited = true; });
+  window.addEventListener("bingo-settings", function () { if (ddlg.open) { var nm = Settings.get().name; $("dc-as").textContent = nm ? "Posting as " + nm + ". Change your name in Settings." : "Add your name in Settings so posts say who completed it. For now it will say “Someone”."; dcPreview(); } });
+  $("dc-square").addEventListener("change", dcPreview);
+  $("dc-hook").addEventListener("input", function () { dcStatus(""); });
+  $("dc-cancel").addEventListener("click", function () { ddlg.close(); });
+  $("dc-form").addEventListener("submit", function (ev) {
+    ev.preventDefault();
+    var hook = $("dc-hook").value.trim();
+    if (!/^https:\/\/((ptb|canary)\.)?(discord|discordapp)\.com\/api\/webhooks\/\d+\/[\w-]+/.test(hook)) {
+      dcStatus("That doesn't look like a Discord webhook link. It should start with https://discord.com/api/webhooks/", true); return;
+    }
+    dcSave({ webhook: hook });
+    var content = dcText();
+    if (!content.trim() && !$("dc-img").checked) { dcStatus("Write a message or attach the picture.", true); return; }
+    $("dc-post").disabled = true; dcStatus("Posting…");
+    var work = $("dc-img").checked ? boardBlob().then(function (blob) {
+      if (blob.size <= 8 * 1024 * 1024) return { blob: blob, name: "bingo.png" };
+      return null;
+    }) : Promise.resolve(null);
+    work.then(function (img) {
+      var fd = new FormData();
+      fd.append("payload_json", JSON.stringify({ content: content, allowed_mentions: { parse: [] } }));
+      if (img) fd.append("files[0]", img.blob, img.name);
+      return fetch(hook + (hook.indexOf("?") < 0 ? "?wait=true" : "&wait=true"), { method: "POST", body: fd });
+    }).then(function (r) {
+      if (r.ok) { dcStatus("Posted!"); setTimeout(function () { ddlg.close(); }, 900); return; }
+      var why = r.status === 404 || r.status === 401 ? "Discord doesn't recognize that webhook. It may have been deleted, so make a new one."
+        : r.status === 429 ? "Discord says to slow down. Try again in a few seconds."
+        : r.status === 413 ? "The picture is too big for Discord."
+        : "Discord refused the post (error " + r.status + ").";
+      dcStatus(why, true); $("dc-post").disabled = false;
+    }).catch(function () {
+      dcStatus("Couldn't reach Discord. Check your connection and that the webhook link is right.", true); $("dc-post").disabled = false;
+    });
+  });
+
+  window.addEventListener("bingo-settings", render);
+  render();
+})();

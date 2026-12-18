@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BlindTaco's Bingo Site</title>
+  <link rel="icon" type="image/png" sizes="32x32" href="img/icon-32.png">
+  <link rel="icon" href="favicon.ico" sizes="any">
+  <link rel="apple-touch-icon" href="img/icon-180.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header class="hero">
+  <div class="hero-inner">
+    <div class="brand">
+    <div class="balls" aria-hidden="true"><span class="ball" style="--c:#e5383b"><b>B</b></span><span class="ball" style="--c:#ffc233"><b>I</b></span><span class="ball" style="--c:#1fa5a0"><b>N</b></span><span class="ball" style="--c:#3a7bd5"><b>G</b></span><span class="ball" style="--c:#8e5bd4"><b>O</b></span></div>
+      <span class="brand-name">BlindTaco's Bingo Site</span>
+    </div>
+    <div class="hero-row">
+      <div>
+        <h1>Your bingo boards</h1>
+        <p id="sub"></p>
+      </div>
+      <div class="actions">
+        <button class="btn" id="new-list-btn" type="button">Make a new list</button>
+        <button class="btn" id="new-pts-btn" type="button">Points</button>
+        <button class="btn" id="settings-btn" type="button">Settings</button>
+        <button class="btn primary" id="new-btn" type="button">Start a new board</button>
+      </div>
+    </div>
+  </div>
+</header>
+<main class="wrap">
+  <section id="boards" aria-live="polite"></section>
+
+  <h2 class="section-title">Saved lists</h2>
+  <section id="lists"></section>
+
+  <h2 class="section-title">Point systems</h2>
+  <section id="pts"></section>
+</main>
+
+<dialog id="dlg" aria-labelledby="dlg-title">
+  <form class="sheet" id="form" method="dialog" novalidate>
+    <h2 id="dlg-title">New board</h2>
+    <div class="field">
+      <label for="f-name">Board name</label>
+      <input type="text" id="f-name" maxlength="60" placeholder="Video game bingo" autocomplete="off">
+    </div>
+    <fieldset class="field">
+      <legend>Board size</legend>
+      <div class="seg" id="sizes">
+        <input type="radio" name="size" id="s3" value="3"><label for="s3">3×3</label>
+        <input type="radio" name="size" id="s4" value="4"><label for="s4">4×4</label>
+        <input type="radio" name="size" id="s5" value="5" checked><label for="s5">5×5</label>
+        <input type="radio" name="size" id="s6" value="6"><label for="s6">6×6</label>
+        <input type="radio" name="size" id="s7" value="7"><label for="s7">7×7</label>
+      </div>
+    </fieldset>
+    <fieldset class="field">
+      <legend>Center square</legend>
+      <div class="seg" id="centers">
+        <input type="radio" name="center" id="c-free" value="free" checked><label for="c-free">Free space</label>
+        <input type="radio" name="center" id="c-custom" value="custom"><label for="c-custom">Custom</label>
+        <input type="radio" name="center" id="c-none" value="none"><label for="c-none">Regular square</label>
+      </div>
+      <input type="text" id="f-center" maxlength="80" placeholder="Watch together" autocomplete="off" hidden>
+      <p class="hint" id="free-hint"></p>
+    </fieldset>
+    <fieldset class="field">
+      <legend>Square shape</legend>
+      <div class="seg" id="shapes">
+        <input type="radio" name="shape" id="sh-square" value="square" checked><label for="sh-square">Square</label>
+        <input type="radio" name="shape" id="sh-portrait" value="portrait"><label for="sh-portrait">Portrait</label>
+        <input type="radio" name="shape" id="sh-landscape" value="landscape"><label for="sh-landscape">Landscape</label>
+      </div>
+      <p class="hint">Portrait fits posters and covers. You can change this later on the board.</p>
+    </fieldset>
+    <div class="field" id="pick-wrap" hidden>
+      <label for="f-saved">Use a saved list</label>
+      <select id="f-saved"></select>
+    </div>
+    <div class="field">
+      <label for="f-items">Your list, one item per line</label>
+      <textarea id="f-items" placeholder="Neon White&#10;Jusant&#10;Lake"></textarea>
+      <p class="hint"><span class="count" id="count"></span> Extra items are fine: the board picks a random set, and you can reshuffle before you confirm.</p>
+    </div>
+    <div class="field" id="pts-wrap" hidden>
+      <label for="f-points">Point system</label>
+      <select id="f-points"></select>
+    </div>
+    <div class="field">
+      <label class="check"><input type="checkbox" id="f-save"><span>Save this list for later</span></label>
+      <input type="text" id="f-listname" maxlength="60" placeholder="List name" autocomplete="off" hidden>
+    </div>
+    <div class="row">
+      <button class="btn" type="button" id="cancel">Cancel</button>
+      <button class="btn primary" type="submit" id="create" disabled>Create board</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="list-dlg" aria-labelledby="list-title">
+  <form class="sheet" id="list-form" method="dialog" novalidate>
+    <h2 id="list-title">New list</h2>
+    <div class="field">
+      <label for="l-name">List name</label>
+      <input type="text" id="l-name" maxlength="60" placeholder="Games I played in 2026" autocomplete="off">
+    </div>
+    <div class="field">
+      <label for="l-items">Items, one per line</label>
+      <textarea id="l-items" placeholder="Neon White&#10;Jusant&#10;Lake"></textarea>
+      <p class="hint"><span class="count" id="l-count"></span></p>
+    </div>
+    <div class="row">
+      <button class="btn" type="button" id="l-cancel">Cancel</button>
+      <button class="btn primary" type="submit" id="l-save" disabled>Save list</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="pts-dlg" aria-labelledby="pts-title">
+  <form class="sheet" id="pts-form" method="dialog" novalidate>
+    <h2 id="pts-title">New point system</h2>
+    <div class="field">
+      <label for="p-name">Name</label>
+      <input type="text" id="p-name" maxlength="60" placeholder="Anime challenge" autocomplete="off">
+    </div>
+    <div class="numrow">
+      <div class="field"><label for="p-tile">Per tile marked</label><input type="number" id="p-tile" value="1" step="1"></div>
+      <div class="field"><label for="p-bingo">Per bingo</label><input type="number" id="p-bingo" value="5" step="1"></div>
+      <div class="field"><label for="p-full">Full board</label><input type="number" id="p-full" value="25" step="1"></div>
+    </div>
+    <fieldset class="field">
+      <legend>Bonus options</legend>
+      <p class="hint">Extra points you can add to a tile when you mark it, like “New anime +4” or “Rewatch +2”.</p>
+      <div id="bonus-rows"></div>
+      <div><button class="btn small" type="button" id="add-bonus">Add a bonus</button></div>
+    </fieldset>
+    <fieldset class="field">
+      <legend>Points for watching and reading</legend>
+      <label class="check"><input type="checkbox" id="p-media-on"><span>Turn on (for challenges about anime, movies, manga and so on)</span></label>
+      <div id="media-body" hidden>
+      <p class="hint">Type how much you watched on a square and it adds points. Example: Anime gives 1 point per 1 episode; Movie gives 1 point per 30 minutes (round up); Manga gives 1 point per 5 chapters (whole only).</p>
+      <div id="media-rows"></div>
+      <div><button class="btn small" type="button" id="add-media">Add another</button></div>
+      </div>
+    </fieldset>
+    <div class="row">
+      <button class="btn" type="button" id="p-cancel">Cancel</button>
+      <button class="btn primary" type="submit">Save point system</button>
+    </div>
+  </form>
+</dialog>
+
+<script src="js/storage.js"></script>
+<script src="js/settings.js"></script>
+<script src="js/home.js"></script>
+</body>
+</html>
