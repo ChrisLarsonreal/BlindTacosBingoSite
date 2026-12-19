@@ -193,12 +193,14 @@
     var customOk = !(odd && mode === "custom") || $("f-center").value.trim();
     $("create").disabled = have < need || !customOk;
     $("f-listname").hidden = !$("f-save").checked;
+    $("limit-row").hidden = $("limit-hint").hidden = !$("f-limit").checked;
   }
+  $("f-limit").addEventListener("change", function () { refresh(); if (this.checked) $("f-shuffles").focus(); });
   function openForm(list) {
     fillPicker();
     $("f-items").value = list ? list.items.join("\n") : "";
     if (list) { $("f-saved").value = list.id; if (!$("f-name").value) $("f-name").value = list.name; }
-    $("f-save").checked = false; $("f-listname").value = "";
+    $("f-save").checked = false; $("f-listname").value = ""; $("f-limit").checked = false; $("f-shuffles").value = 3;
     refresh(); dlg.showModal(); $("f-name").focus();
   }
   $("new-btn").addEventListener("click", function () { openForm(null); });
@@ -228,6 +230,7 @@
       shape: document.querySelector("input[name=shape]:checked").value, pointsId: $("f-points").value || "",
       cells: Store.buildCells(items, size, mode, ctext), status: "draft", state: {}, createdAt: Date.now()
     };
+    if ($("f-limit").checked) { b.shuffleLimit = Math.max(1, Math.min(50, Math.floor(+$("f-shuffles").value) || 3)); b.layouts = [b.cells.slice()]; b.layoutIdx = 0; }
     Store.boards.save(b);
     location.href = "board.html?id=" + encodeURIComponent(b.id);
   });

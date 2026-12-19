@@ -84,10 +84,25 @@
 
     var mainb = el("div", "act-group"); act.append(mainb);
     if (!confirmed) {
-      var rs = el("button", "btn", "Reshuffle"); rs.type = "button";
+      var lim = typeof board.shuffleLimit === "number" ? board.shuffleLimit : null;
+      if (lim !== null && !board.layouts) { board.layouts = [board.cells.slice()]; board.layoutIdx = 0; }
+      var used = lim !== null ? board.layouts.length - 1 : 0, left = lim !== null ? Math.max(0, lim - used) : null;
+      var rs = el("button", "btn", lim === null ? "Reshuffle" : "Reshuffle (" + left + " left)"); rs.type = "button";
+      if (left === 0) { rs.disabled = true; rs.title = "You've used all your reshuffles"; }
       rs.addEventListener("click", function () {
-        board.cells = Store.buildCells(board.items, board.size, Store.centerMode(board), board.centerText); save(); render();
+        if (left === 0) return;
+        board.cells = Store.buildCells(board.items, board.size, Store.centerMode(board), board.centerText);
+        if (lim !== null) { board.layouts.push(board.cells.slice()); board.layoutIdx = board.layouts.length - 1; }
+        save(); render();
       });
+      if (lim !== null && board.layouts.length > 1) {
+        var nav = el("div", "act-group shuffle-nav");
+        function go(d) { board.layoutIdx = board.layoutIdx + d; board.cells = board.layouts[board.layoutIdx].slice(); save(); render(); }
+        var pv = el("button", "btn small", "‹ Previous"); pv.type = "button"; pv.disabled = board.layoutIdx <= 0; pv.addEventListener("click", function () { go(-1); });
+        var nx = el("button", "btn small", "Next ›"); nx.type = "button"; nx.disabled = board.layoutIdx >= board.layouts.length - 1; nx.addEventListener("click", function () { go(1); });
+        nav.append(pv, el("span", "shuffle-count", "Layout " + (board.layoutIdx + 1) + " of " + board.layouts.length), nx);
+        mainb.append(nav);
+      }
       var cf = el("button", "btn primary", "Confirm board"); cf.type = "button";
       cf.addEventListener("click", function () { board.status = "confirmed"; save(); render(); });
       mainb.append(rs, cf);
@@ -392,24 +407,33 @@
     sel.value = latest >= 0 ? latest : first;
     var nm = Settings.get().name;
     $("dc-as").textContent = nm ? "Posting as " + nm + ". Change your name in Settings." : "Add your name in Settings so posts say who completed it. For now it will say “Someone”.";
-    $("dc-hook").value = saved.webhook || "";
+    fillHooks();
     $("dc-img").checked = Settings.get().discordImage;
     dcEdited = false; dcStatus(""); dcPreview(); $("dc-post").disabled = false;
     ddlg.showModal();
-    (saved.webhook ? $("dc-msg") : $("dc-hook")).focus();
+    $("dc-msg").focus();
   }
+  function fillHooks() {
+    var sel = $("dc-hook"), list = Settings.hooks.all().filter(function (h) { return Settings.hooks.valid(h.url); }), keep = sel.value || Settings.hooks.last();
+    sel.textContent = "";
+    list.forEach(function (h, i) { var o = el("option", null, h.name || "Webhook " + (i + 1)); o.value = h.id; sel.append(o); });
+    if (list.some(function (h) { return h.id === keep; })) sel.value = keep;
+    sel.hidden = !list.length;
+    $("dc-hook-hint").textContent = list.length ? "" : "No webhooks yet. Add one (a name and its link) to post to Discord.";
+    $("dc-manage").textContent = list.length ? "Add or edit webhooks" : "Add a webhook";
+  }
+  $("dc-manage").addEventListener("click", function () { Settings.open(); });
+  window.addEventListener("bingo-hooks", function () { if (ddlg.open) fillHooks(); });
   $("dc-msg").addEventListener("input", function () { dcEdited = true; });
   window.addEventListener("bingo-settings", function () { if (ddlg.open) { var nm = Settings.get().name; $("dc-as").textContent = nm ? "Posting as " + nm + ". Change your name in Settings." : "Add your name in Settings so posts say who completed it. For now it will say “Someone”."; dcPreview(); } });
   $("dc-square").addEventListener("change", dcPreview);
-  $("dc-hook").addEventListener("input", function () { dcStatus(""); });
+  $("dc-hook").addEventListener("change", function () { dcStatus(""); });
   $("dc-cancel").addEventListener("click", function () { ddlg.close(); });
   $("dc-form").addEventListener("submit", function (ev) {
     ev.preventDefault();
-    var hook = $("dc-hook").value.trim();
-    if (!/^https:\/\/((ptb|canary)\.)?(discord|discordapp)\.com\/api\/webhooks\/\d+\/[\w-]+/.test(hook)) {
-      dcStatus("That doesn't look like a Discord webhook link. It should start with https://discord.com/api/webhooks/", true); return;
-    }
-    dcSave({ webhook: hook });
+    var hid = $("dc-hook").value, hk = Settings.hooks.all().filter(function (h) { return h.id === hid; })[0], hook = hk ? hk.url : "";
+    if (!Settings.hooks.valid(hook)) { dcStatus("Add a Discord webhook first. Use “Add or edit webhooks” above.", true); return; }
+    Settings.hooks.setLast(hid);
     var content = dcText();
     if (!content.trim() && !$("dc-img").checked) { dcStatus("Write a message or attach the picture.", true); return; }
     $("dc-post").disabled = true; dcStatus("Posting…");

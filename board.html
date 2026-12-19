@@ -71,9 +71,10 @@
   <form class="sheet" id="dc-form" method="dialog" novalidate>
     <h2 id="dc-title">Post to Discord</h2>
     <div class="field">
-      <label for="dc-hook">Discord webhook URL</label>
-      <input type="text" id="dc-hook" placeholder="https://discord.com/api/webhooks/..." autocomplete="off" spellcheck="false">
-      <p class="hint">Saved in this browser only. Anyone who has this link can post in that channel, so don't share it.</p>
+      <label for="dc-hook">Post to</label>
+      <select id="dc-hook"></select>
+      <p class="hint" id="dc-hook-hint"></p>
+      <div><button class="btn small" type="button" id="dc-manage">Add or edit webhooks</button></div>
       <details class="help">
         <summary>How do I get a webhook?</summary>
         <ol>

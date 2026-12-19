@@ -88,6 +88,14 @@
       <textarea id="f-items" placeholder="Neon White&#10;Jusant&#10;Lake"></textarea>
       <p class="hint"><span class="count" id="count"></span> Extra items are fine: the board picks a random set, and you can reshuffle before you confirm.</p>
     </div>
+    <div class="field">
+      <label class="check"><input type="checkbox" id="f-limit"><span>Limit how many times you can reshuffle</span></label>
+      <div class="amt-row" id="limit-row" hidden>
+        <input type="number" id="f-shuffles" min="1" max="50" step="1" value="3" aria-label="Number of reshuffles">
+        <span>reshuffles</span>
+      </div>
+      <p class="hint" id="limit-hint" hidden>You can flip back to earlier layouts for free before you confirm the board.</p>
+    </div>
     <div class="field" id="pts-wrap" hidden>
       <label for="f-points">Point system</label>
       <select id="f-points"></select>
