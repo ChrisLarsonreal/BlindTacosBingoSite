@@ -187,11 +187,16 @@ var Store = (function () {
     if (mo && n > 0) parts.push(n + " " + unitText(mo, n));
     return parts.join(" · ");
   }
+  /* caption size for photo squares, as a fraction of the square's width: longer text gets smaller type so it stays a small strip */
+  function capSize(t) {
+    var n = (t || "").length;
+    return n <= 16 ? 0.09 : n <= 28 ? 0.078 : n <= 44 ? 0.066 : n <= 64 ? 0.058 : 0.05;
+  }
   function fmtDelta(d) { return (d > 0 ? "+" : "") + d; }
   function fmtDate(ts) { return new Date(ts).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" }); }
 
   return {
-    mediaPts: mediaPts, unitText: unitText, defaultMedia: function () { return JSON.parse(JSON.stringify(DEFAULT_MEDIA)); }, chipText: chipText,
+    capSize: capSize, mediaPts: mediaPts, unitText: unitText, defaultMedia: function () { return JSON.parse(JSON.stringify(DEFAULT_MEDIA)); }, chipText: chipText,
     boards: boards, lists: lists, points: points, photos: photos,
     centerMode: centerMode, centerIndex: centerIndex, centerLabel: centerLabel, isDone: isDone, winLines: winLines, stats: stats, fmtDelta: fmtDelta,
     effMark: effMark, isGreen: isGreen, shapes: shapes, shapeOf: shapeOf, uid: uid, cleanItems: cleanItems, shuffle: shuffle, needed: needed, buildCells: buildCells, fmtDate: fmtDate

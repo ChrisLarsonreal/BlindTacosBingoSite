@@ -168,7 +168,8 @@
         b.classList.add("has-photo");
         var im = document.createElement("img"); im.alt = ""; b.append(im);
         photoUrl(s.photo).then(function (u) { if (u) im.src = u; });
-        b.append(el("span", "cap", label));
+        var capEl = el("span", "cap", label); capEl.style.setProperty("--f", Store.capSize(label)); b.append(capEl);
+        b.title = label;
       } else b.append(el("span", "txt", label));
       if (Store.isGreen(s)) b.classList.add("green");
       if (!free && Store.isDone(board, i)) b.classList.add("is-done");
@@ -323,9 +324,14 @@
         }
         ctx.textAlign = "center"; ctx.textBaseline = "alphabetic";
         if (bmp && !hideText) {
-          var cf = Math.max(12, Math.round(TW * 0.09)); ctx.font = "700 " + cf + "px " + FONT;
-          var cl = wrapLines(ctx, label, TW - 20).slice(0, 4), clh = cf * 1.2;
-          ctx.lineJoin = "round"; ctx.lineWidth = 3 * k * 1.5; ctx.strokeStyle = "#10243a"; ctx.fillStyle = "#fff";
+          var cf = Math.max(10, Math.round(TW * Store.capSize(label))); ctx.font = "700 " + cf + "px " + FONT;
+          var cl = wrapLines(ctx, label, TW - 20), clh = cf * 1.2;
+          if (cl.length > 4) {   // same 4-line limit as the browser board
+            cl = cl.slice(0, 4); var lastL = cl[3];
+            while (lastL.length > 1 && ctx.measureText(lastL + "…").width > TW - 20) lastL = lastL.slice(0, -1);
+            cl[3] = lastL.replace(/\s+$/, "") + "…";
+          }
+          ctx.lineJoin = "round"; ctx.lineWidth = cf * 0.2; ctx.strokeStyle = "#10243a"; ctx.fillStyle = "#fff";
           cl.forEach(function (l, j) {
             var ty = y + TH - 8 * k - (cl.length - 1 - j) * clh - cf * 0.22;
             ctx.strokeText(l, x + TW / 2, ty); ctx.fillText(l, x + TW / 2, ty);

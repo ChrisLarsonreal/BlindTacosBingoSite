@@ -116,7 +116,7 @@ textarea{min-height:150px;resize:vertical}
 .board-confirmed .cell:hover{transform:scale(1.03);z-index:5}
 .cell .txt{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:6px;overflow-wrap:break-word;hyphens:manual;font-size:clamp(.6rem,11cqw,1.25rem)}
 .cell img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-.cell .cap{position:absolute;left:0;right:0;bottom:0;padding:0 8px 8px;color:#fff;font-weight:700;font-size:clamp(.6rem,9cqw,1rem);line-height:1.2;overflow-wrap:anywhere;-webkit-text-stroke:3px var(--navy);paint-order:stroke fill}
+.cell .cap{position:absolute;left:6px;right:6px;bottom:6px;padding:0;color:#fff;font-weight:700;font-size:calc(var(--f,.09)*100cqw);line-height:1.2;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;overflow:hidden;-webkit-text-stroke:.2em var(--navy);paint-order:stroke fill}
 .cell.center{background:var(--gold)}
 .cell.free .txt{font-family:var(--font-display);font-weight:800;font-size:clamp(.8rem,16cqw,1.7rem)}
 .cell.green::after{content:"";position:absolute;inset:0;background:rgba(31,170,90,.36);box-shadow:inset 0 0 0 5px var(--green);border-radius:10px}
