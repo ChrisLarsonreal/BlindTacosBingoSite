@@ -108,8 +108,9 @@
     del.title = "Delete board"; del.setAttribute("aria-label", "Delete board");
     del.addEventListener("click", function () {
       if (del.dataset.armed) { Store.boards.remove(board.id); location.href = "index.html"; return; }
-      del.dataset.armed = 1; del.textContent = "Confirm delete"; del.classList.add("danger"); del.title = "Click again to delete";
-      setTimeout(function () { if (del.isConnected) { delete del.dataset.armed; del.innerHTML = TRASH; del.classList.remove("danger"); del.title = "Delete board"; } }, 4000);
+      del.dataset.armed = 1; del.classList.add("danger"); del.title = "Click again to delete";
+      del.setAttribute("aria-label", "Click again to confirm deleting this board"); del.dataset.tip = "Click again to delete";
+      setTimeout(function () { if (del.isConnected) { delete del.dataset.armed; del.classList.remove("danger"); del.title = "Delete board"; del.setAttribute("aria-label", "Delete board"); delete del.dataset.tip; } }, 4000);
     });
     ico.append(del, setb);
 
@@ -183,7 +184,7 @@
     $("m-done").checked = Store.isGreen(s);
     $("done-hint").textContent = s.photo ? "A photo already counts as done. Tick this only if you also want the green highlight." : "";
     syncMedia();
-    var bw = $("bonus-wrap"), hasBonus = !free && ps && ps.bonuses && ps.bonuses.length;
+    var bw = $("bonus-wrap"), hasBonus = (!free || !!s.photo) && ps && ps.bonuses && ps.bonuses.length;
     bw.hidden = !hasBonus;
     if (hasBonus) {
       var seg = $("bonus-seg"); seg.textContent = "";
@@ -200,7 +201,7 @@
     }
   }
   function syncMedia() {
-    var s = st(openIdx), ps = sys(), free = isFree(openIdx), has = !free && ps && ps.mediaOn === true && ps.media && ps.media.length;
+    var s = st(openIdx), ps = sys(), free = isFree(openIdx), has = (!free || !!s.photo) && ps && ps.mediaOn === true && ps.media && ps.media.length;
     $("media-wrap").hidden = !has;
     if (!has) return;
     var seg = $("media-seg"); seg.textContent = "";

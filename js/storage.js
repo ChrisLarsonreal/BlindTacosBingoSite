@@ -164,8 +164,9 @@ var Store = (function () {
     var done = 0, tile = 0, bonus = 0, media = 0, lines = winLines(b);
     var full = b.cells.every(function (c, i) { return isDone(b, i); });
     if (sys) b.cells.forEach(function (c, i) {
-      if (c === null) return;
       var st = b.state && b.state[i];
+      /* the free space only earns tile points when it has a photo; otherwise it just helps make bingos */
+      if (c === null && !(st && st.photo)) return;
       if (!effMark(st)) return;
       done++; tile += +sys.tile || 0;
       var bo = (sys.bonuses || []).filter(function (x) { return x.id === st.bonus; })[0];

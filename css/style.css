@@ -180,3 +180,9 @@ input[type=number]:focus{border-color:var(--red);outline:none;box-shadow:0 0 0 3
 .amt-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px}
 .amt-row input{width:110px}
 .amt-row #amt-unit{font-weight:700}
+
+.icon-btn{position:relative}
+.icon-btn.danger{background:var(--danger);color:#fff;border-color:#fff;animation:armed .45s ease-in-out}
+.icon-btn[data-tip]::after{content:attr(data-tip);position:absolute;top:calc(100% + 8px);right:0;white-space:nowrap;background:#fff;color:var(--danger);font-size:.8rem;font-weight:700;padding:5px 10px;border-radius:8px;box-shadow:2px 2px 0 rgba(0,0,0,.35);pointer-events:none;z-index:5}
+@keyframes armed{0%,100%{transform:translateX(0)}25%{transform:translateX(-3px)}75%{transform:translateX(3px)}}
+@media (prefers-reduced-motion:reduce){.icon-btn.danger{animation:none}}
