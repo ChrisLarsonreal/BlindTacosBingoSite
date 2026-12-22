@@ -16,6 +16,9 @@
   function save() { Store.boards.save(board); }
   /* a free space is always "done", but it only counts as completed by the player once it has a photo */
   function completed(i) { return isFree(i) ? !!st(i).photo : Store.isDone(board, i); }
+  /* which part of a photo shows when it doesn't fit its square, in % (50, 50 is the middle) */
+  function posOf(s) { return s && s.pos || { x: 50, y: 50 }; }
+  function posCss(s) { var p = posOf(s); return p.x + "% " + p.y + "%"; }
   function sys() { return Store.points.get(board.pointsId); }
   function isFree(i) { return board.cells[i] === null; }
   function isCustomCenter(i) { return Store.centerMode(board) === "custom" && i === Store.centerIndex(board); }
@@ -168,7 +171,7 @@
       b.setAttribute("aria-label", label + (Store.isDone(board, i) ? ", done" : ""));
       if (s.photo) {
         b.classList.add("has-photo");
-        var im = document.createElement("img"); im.alt = ""; b.append(im);
+        var im = document.createElement("img"); im.alt = ""; im.style.objectPosition = posCss(s); b.append(im);
         photoUrl(s.photo).then(function (u) { if (u) im.src = u; });
         var capEl = el("span", "cap", label); capEl.style.setProperty("--f", Store.capSize(label)); b.append(capEl);
         b.title = label;
@@ -208,9 +211,12 @@
     $("drop-over").textContent = s.photo ? "Drop to replace photo" : "Drop photo here";
     $("photo-label").textContent = s.photo ? "Replace photo" : "Add photo";
     $("photo-rm").hidden = !s.photo;
-    pv.hidden = !s.photo;
+    var sh = Store.shapeOf(board), cr = $("crop");
+    cr.hidden = !s.photo; cr.style.setProperty("--ar", sh.ar); cr.style.setProperty("--cw", Math.round(300 / sh.h) + "px");
+    pv.style.objectPosition = posCss(s);
     if (!s.photo || pv.src !== urls[s.photo]) pv.removeAttribute("src");   // never show another square's photo
-    if (s.photo) photoUrl(s.photo).then(function (u) { if (u && st(openIdx) === s) pv.src = u; });
+    if (s.photo) photoUrl(s.photo).then(function (u) { if (u && st(openIdx) === s) pv.src = u; syncCrop(); });
+    syncCrop();
     $("done-wrap").hidden = free || !!s.photo;   // photo squares are done on their own, so no checkbox
     $("m-done").checked = Store.isGreen(s);
     syncMedia();
@@ -266,13 +272,52 @@
     var f = this.files[0]; this.value = "";
     if (f) addPhoto(f);
   });
+  /* ----- move a photo inside its square ----- */
+  /* how many px of the photo are hidden each way in the dialog's frame */
+  function hiddenPx() {
+    var pv = $("preview"), w = pv.clientWidth, h = pv.clientHeight;
+    if (!pv.naturalWidth || !w) return { x: 0, y: 0 };
+    var k = Math.max(w / pv.naturalWidth, h / pv.naturalHeight);
+    return { x: pv.naturalWidth * k - w, y: pv.naturalHeight * k - h };
+  }
+  function syncCrop() {
+    var o = hiddenPx(), can = !$("crop").hidden && (o.x > 1 || o.y > 1);
+    $("crop").classList.toggle("can-move", can); $("crop-tip").hidden = !can;
+  }
+  /* dx, dy: how far the photo moved, in px */
+  function movePhoto(from, dx, dy) {
+    var o = hiddenPx(), s = st(openIdx);
+    function one(v, d, room) { return room > 1 ? Math.round(Math.max(0, Math.min(100, v - d / room * 100)) * 10) / 10 : v; }
+    s.pos = { x: one(from.x, dx, o.x), y: one(from.y, dy, o.y) };
+    $("preview").style.objectPosition = posCss(s);
+  }
+  var grab = null;
+  $("preview").addEventListener("load", syncCrop);
+  $("crop").addEventListener("pointerdown", function (e) {
+    if (e.button || grab || !this.classList.contains("can-move")) return;
+    grab = { id: e.pointerId, x: e.clientX, y: e.clientY, from: posOf(st(openIdx)) };
+    this.setPointerCapture(e.pointerId); this.classList.add("moving");
+  });
+  $("crop").addEventListener("pointermove", function (e) {
+    if (grab && e.pointerId === grab.id) movePhoto(grab.from, e.clientX - grab.x, e.clientY - grab.y);
+  });
+  $("crop").addEventListener("lostpointercapture", function () {
+    if (!grab) return;
+    grab = null; this.classList.remove("moving"); save(); render();
+  });
+  $("crop").addEventListener("keydown", function (e) {
+    var d = { ArrowUp: [0, -10], ArrowDown: [0, 10], ArrowLeft: [-10, 0], ArrowRight: [10, 0] }[e.key];
+    if (!d || !this.classList.contains("can-move")) return;
+    e.preventDefault(); movePhoto(posOf(st(openIdx)), d[0], d[1]); save(); render();
+  });
+
   function photoMsg(t) { var e = $("photo-err"); e.hidden = !t; e.textContent = t || ""; }
   function addPhoto(f) {
     var i = openIdx;
     photoMsg("");
     return Store.photos.put(f).then(function (pid) {
       var old = st(i).photo;
-      commit(function () { st(i).photo = pid; });
+      commit(function () { st(i).photo = pid; delete st(i).pos; });   // a new photo starts in the middle
       if (old) { Store.photos.remove(old); delete urls[old]; }
       syncDialog();
     }).catch(function () { photoMsg("That image couldn't be read. Try a JPG or PNG."); });
@@ -327,7 +372,7 @@
   $("photo-rm").addEventListener("click", function () {
     var i = openIdx, s = st(i); if (!s.photo) return;
     Store.photos.remove(s.photo); delete urls[s.photo];
-    commit(function () { s.photo = null; }); syncDialog();
+    commit(function () { s.photo = null; delete s.pos; }); syncDialog();
   });
   $("cell-done").addEventListener("click", function () { dlg.close(); });
   dlg.addEventListener("close", function () { dialogBase = null; dropTurn++; showDrop(false); });
@@ -398,7 +443,8 @@
         ctx.fillStyle = special ? "#ffc233" : "#ffffff"; ctx.fillRect(x, y, TW, TH);
         if (bmp) {
           var sc = Math.max(TW / bmp.width, TH / bmp.height), dw = bmp.width * sc, dh = bmp.height * sc;
-          ctx.drawImage(bmp, x + (TW - dw) / 2, y + (TH - dh) / 2, dw, dh);
+          var po = posOf(st0);
+          ctx.drawImage(bmp, x + (TW - dw) * po.x / 100, y + (TH - dh) * po.y / 100, dw, dh);
         }
         ctx.textAlign = "center"; ctx.textBaseline = "alphabetic";
         if (bmp && !hideText) {

@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=3">
+<link rel="stylesheet" href="css/style.css?v=4">
 </head>
 <body>
 <div id="page" class="wide">
@@ -40,7 +40,10 @@
   <div class="sheet">
     <h2 id="cell-title"></h2>
     <div class="drop" id="drop">
-      <img class="preview" id="preview" alt="" draggable="false" hidden>
+      <div class="crop" id="crop" role="group" aria-label="Photo position. Drag it, or use the arrow keys." tabindex="0" hidden>
+        <img id="preview" alt="" draggable="false">
+      </div>
+      <p class="hint crop-tip" id="crop-tip" hidden>Drag the photo to choose which part shows.</p>
       <div class="actions">
         <label class="btn" for="photo-in" id="photo-label">Add photo</label>
         <input type="file" id="photo-in" accept="image/*" hidden>
@@ -106,8 +109,8 @@
   </form>
 </dialog>
 
-<script src="js/storage.js?v=3"></script>
-<script src="js/settings.js?v=3"></script>
-<script src="js/board.js?v=3"></script>
+<script src="js/storage.js?v=4"></script>
+<script src="js/settings.js?v=4"></script>
+<script src="js/board.js?v=4"></script>
 </body>
 </html>
