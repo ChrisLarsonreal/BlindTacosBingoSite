@@ -86,7 +86,7 @@
   /* ----- point systems ----- */
   function describeSys(x) {
     var s = x.tile + " per tile · " + x.bingo + " per bingo · " + x.full + " full board";
-    if (x.bonuses && x.bonuses.length) s += " · " + x.bonuses.map(function (b) { return b.name + " +" + b.points; }).join(", ");
+    if (x.bonuses && x.bonuses.length) s += " · " + x.bonuses.map(function (b) { return b.name + " " + Store.fmtDelta(b.points); }).join(", ");
     if (x.mediaOn === true && x.media && x.media.length) s += " · " + x.media.map(function (m) { return m.name + " " + m.pts + "/" + m.per + " " + m.unit; }).join(", ");
     return s;
   }
@@ -185,7 +185,8 @@
   function refresh() {
     var size = curSize(), odd = size % 2 === 1, mode = odd ? curCenter() : "none";
     document.querySelectorAll("input[name=center]").forEach(function (r) { r.disabled = !odd; });
-    $("free-hint").textContent = odd ? "" : "Even-sized boards have no center square.";
+    $("free-hint").textContent = !odd ? "Even-sized boards have no center square."
+      : mode === "custom" && !$("f-center").value.trim() ? "Type what goes in the middle square." : "";
     $("f-center").hidden = !(odd && mode === "custom");
     var need = Store.needed(size, mode), have = Store.cleanItems($("f-items").value).length, c = $("count");
     c.className = "count " + (have >= need ? "ok" : "bad");
@@ -199,7 +200,8 @@
   function openForm(list) {
     fillPicker();
     $("f-items").value = list ? list.items.join("\n") : "";
-    if (list) { $("f-saved").value = list.id; if (!$("f-name").value) $("f-name").value = list.name; }
+    $("f-name").value = list ? list.name : "";
+    if (list) $("f-saved").value = list.id;
     $("f-save").checked = false; $("f-listname").value = ""; $("f-limit").checked = false; $("f-shuffles").value = 3;
     refresh(); dlg.showModal(); $("f-name").focus();
   }
@@ -224,7 +226,11 @@
     var ctext = $("f-center").value.trim();
     if (mode === "custom" && !ctext) return;
     var name = $("f-name").value.trim() || "Untitled board";
-    if ($("f-save").checked) Store.lists.save($("f-listname").value.trim() || name, items);
+    if ($("f-save").checked) {
+      /* same name as the list picked above updates that list; any other taken name gets a number */
+      var ln = $("f-listname").value.trim() || name, from = Store.lists.get($("f-saved").value);
+      Store.lists.save(from && from.name.toLowerCase() === ln.toLowerCase() ? ln : Store.lists.freeName(ln), items);
+    }
     var b = {
       id: Store.uid(), name: name, size: size, center: mode, centerText: ctext, free: mode === "free", items: items,
       shape: document.querySelector("input[name=shape]:checked").value, pointsId: $("f-points").value || "",
@@ -258,9 +264,14 @@
     var items = Store.cleanItems($("l-items").value);
     if (!items.length) return;
     var name = $("l-name").value.trim() || "Untitled list";
-    if (editingList) Store.lists.update(editingList.id, name, items); else Store.lists.save(name, items);
+    if (editingList) Store.lists.update(editingList.id, name, items); else Store.lists.save(Store.lists.freeName(name), items);
     ldlg.close(); renderLists();
   });
 
-  renderBoards(); renderLists(); renderPts(); refresh();
+  function renderAll() { renderBoards(); renderLists(); renderPts(); }
+  /* the browser's Back button can bring back an old copy of the page, so load it fresh */
+  window.addEventListener("pageshow", function (e) { if (e.persisted) location.reload(); });
+  /* something changed in another tab */
+  window.addEventListener("storage", renderAll);
+  renderAll(); refresh();
 })();

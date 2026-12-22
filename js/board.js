@@ -14,6 +14,8 @@
   }
   function st(i) { return (board.state[i] = board.state[i] || {}); }
   function save() { Store.boards.save(board); }
+  /* a free space is always "done", but it only counts as completed by the player once it has a photo */
+  function completed(i) { return isFree(i) ? !!st(i).photo : Store.isDone(board, i); }
   function sys() { return Store.points.get(board.pointsId); }
   function isFree(i) { return board.cells[i] === null; }
   function isCustomCenter(i) { return Store.centerMode(board) === "custom" && i === Store.centerIndex(board); }
@@ -21,14 +23,14 @@
   /* run a change, remember how many points it added or took away, save and redraw */
   var dialogBase = null; // total when the open square's dialog started, so a square's tile, bonus, bingo and full-board points add up as one change
   function commit(change) {
-    var before = Store.stats(board, sys()).total, ci = openIdx, wasDone = ci !== null && Store.isDone(board, ci);
+    var before = Store.stats(board, sys()).total, ci = openIdx, wasDone = ci !== null && completed(ci);
     change();
     if (ci !== null) {
-      var nowDone = Store.isDone(board, ci), cs = st(ci);
+      var nowDone = completed(ci), cs = st(ci);
       if (!wasDone && nowDone) cs.doneAt = Date.now(); else if (wasDone && !nowDone) delete cs.doneAt;
     }
     var after = Store.stats(board, sys()).total, base = dialogBase !== null ? dialogBase : before;
-    if (dialogBase !== null || after !== before) board.lastDelta = after - base;
+    if (dialogBase !== null || after !== before) board.lastDelta = Math.round((after - base) * 100) / 100;
     if (openIdx !== null && dialogBase !== null) board.lastSquare = openIdx;
     save(); render();
   }
@@ -180,7 +182,18 @@
       else b.disabled = true;
       inner.append(b);
     });
+    fitText();
   }
+  /* long names get smaller type until the whole name fits in its square */
+  function fitText() {
+    document.querySelectorAll("#grid .txt").forEach(function (t) {
+      t.style.fontSize = "";
+      var f = parseFloat(getComputedStyle(t).fontSize);
+      while (f > 5 && (t.scrollWidth > t.clientWidth || t.scrollHeight > t.clientHeight)) { f -= 0.5; t.style.fontSize = f + "px"; }
+    });
+  }
+  window.addEventListener("resize", fitText);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitText);
 
   /* ----- square dialog ----- */
   var dlg = $("cell-dlg");
@@ -196,16 +209,16 @@
     $("photo-label").textContent = s.photo ? "Replace photo" : "Add photo";
     $("photo-rm").hidden = !s.photo;
     pv.hidden = !s.photo;
-    if (s.photo) photoUrl(s.photo).then(function (u) { if (u) pv.src = u; });
+    if (!s.photo || pv.src !== urls[s.photo]) pv.removeAttribute("src");   // never show another square's photo
+    if (s.photo) photoUrl(s.photo).then(function (u) { if (u && st(openIdx) === s) pv.src = u; });
     $("done-wrap").hidden = free || !!s.photo;   // photo squares are done on their own, so no checkbox
     $("m-done").checked = Store.isGreen(s);
-    $("done-hint").textContent = s.photo ? "A photo already counts as done. Tick this only if you also want the green highlight." : "";
     syncMedia();
     var bw = $("bonus-wrap"), hasBonus = (!free || !!s.photo) && ps && ps.bonuses && ps.bonuses.length;
     bw.hidden = !hasBonus;
     if (hasBonus) {
       var seg = $("bonus-seg"); seg.textContent = "";
-      var opts = [{ id: "", name: "No bonus" }].concat(ps.bonuses.map(function (x) { return { id: x.id, name: x.name + " +" + x.points }; }));
+      var opts = [{ id: "", name: "No bonus" }].concat(ps.bonuses.map(function (x) { return { id: x.id, name: x.name + " " + Store.fmtDelta(x.points) }; }));
       opts.forEach(function (o, k) {
         var r = document.createElement("input"); r.type = "radio"; r.name = "bonus"; r.id = "bn" + k; r.value = o.id;
         r.checked = (s.bonus || "") === o.id;
@@ -329,9 +342,18 @@
     if (cur) lines.push(cur);
     return lines;
   }
+  /* PNG of the canvas, made smaller step by step if it is over the size limit */
+  function pngUnder(cv, max) {
+    return new Promise(function (resolve) { cv.toBlob(resolve, "image/png"); }).then(function (b) {
+      if (!b || b.size <= max || cv.width < 500) return b;
+      var c = document.createElement("canvas"); c.width = Math.round(cv.width * 0.8); c.height = Math.round(cv.height * 0.8);
+      var x = c.getContext("2d"); x.imageSmoothingQuality = "high"; x.drawImage(cv, 0, 0, c.width, c.height);
+      return pngUnder(c, max);
+    });
+  }
   /* Draws the board the way the page shows it: cream paper, red frame with a navy outline and shadow,
      white squares (spread to fill the frame), photos with captions, green marks, and bonus tags. */
-  function boardBlob() {
+  function boardBlob(maxBytes) {
     var S = Settings.get(), ps = sys();
     var n = board.size, TW = 240, TH = Math.round(240 * Store.shapeOf(board).h), k = TW / 160;
     var GAP = Math.round(10 * k), PAD = Math.round(14 * k), BORDER = Math.round(4 * k), FR = Math.round(24 * k), CR = Math.round(10 * k);
@@ -387,9 +409,13 @@
             ctx.strokeText(l, x + TW / 2, ty); ctx.fillText(l, x + TW / 2, ty);
           });
         } else if (!bmp && !hideText) {
-          var fs = free ? Math.round(TW * 0.16) : Math.round(TW * 0.11);
-          ctx.font = (free ? "800 " : "600 ") + fs + "px " + FONT;
-          var ls = wrapLines(ctx, label, TW - 20).slice(0, 5), lh = fs * 1.2;
+          /* long names get smaller type until the whole thing fits in the square */
+          var fs = free ? Math.round(TW * 0.16) : Math.round(TW * 0.11), ls, lh, fits;
+          do {
+            ctx.font = (free ? "800 " : "600 ") + fs + "px " + FONT;
+            ls = wrapLines(ctx, label, TW - 20); lh = fs * 1.2;
+            fits = ls.length * lh <= TH - 20 && ls.every(function (l) { return ctx.measureText(l).width <= TW - 20; });
+          } while (!fits && --fs >= 9);
           ctx.fillStyle = "#10243a";
           var top = y + TH / 2 - (ls.length * lh) / 2 + fs * 0.88;
           ls.forEach(function (l, j) { ctx.fillText(l, x + TW / 2, top + j * lh); });
@@ -418,7 +444,7 @@
           ctx.fillStyle = "#fff"; ctx.fillText(tx, cx + 7 * k, cy + chh / 2 + 1);
         }
       });
-      return new Promise(function (resolve) { cv.toBlob(resolve, "image/png"); });
+      return pngUnder(cv, maxBytes || Infinity);
     });
   }
   function saveImage() {
@@ -438,7 +464,7 @@
   var dcEdited = false;
   function dcDefault() {
     var i = +$("dc-square").value;
-    return (Settings.get().name || "Someone") + " completed \"" + (board.cells[i] === null ? "FREE" : board.cells[i]) + "\" on " + board.name + "!";
+    return (Settings.get().name || "Someone") + " completed \"" + (isFree(i) ? "Free space" : board.cells[i]) + "\" on " + board.name + "!";
   }
   function dcText() { return $("dc-msg").value.slice(0, 1900); }
   function dcPreview() { if (!dcEdited) $("dc-msg").value = dcDefault(); }
@@ -449,17 +475,17 @@
     var saved = dcLoad(), sel = $("dc-square"); sel.textContent = "";
     var first = -1;
     board.cells.forEach(function (t, i) {
-      if (t === null) return;
-      var o = el("option", null, (Store.isDone(board, i) ? "✓ " : "") + t); o.value = i; sel.append(o);
+      if (t === null && !completed(i)) return;
+      var o = el("option", null, (completed(i) ? "✓ " : "") + (t === null ? "Free space" : t)); o.value = i; sel.append(o);
       if (first < 0) first = i;
     });
     /* pick the square completed most recently (by time), else the last one changed */
     var latest = -1, latestAt = 0;
     board.cells.forEach(function (t, i) {
       var d = board.state[i] && board.state[i].doneAt;
-      if (t !== null && d && Store.isDone(board, i) && d > latestAt) { latest = i; latestAt = d; }
+      if (d && completed(i) && d > latestAt) { latest = i; latestAt = d; }
     });
-    if (latest < 0 && typeof board.lastSquare === "number" && board.cells[board.lastSquare] !== null && Store.isDone(board, board.lastSquare)) latest = board.lastSquare;
+    if (latest < 0 && typeof board.lastSquare === "number" && completed(board.lastSquare)) latest = board.lastSquare;
     sel.value = latest >= 0 ? latest : first;
     var nm = Settings.get().name;
     $("dc-as").textContent = nm ? "Posting as " + nm + ". Change your name in Settings." : "Add your name in Settings so posts say who completed it. For now it will say “Someone”.";
@@ -493,10 +519,7 @@
     var content = dcText();
     if (!content.trim() && !$("dc-img").checked) { dcStatus("Write a message or attach the picture.", true); return; }
     $("dc-post").disabled = true; dcStatus("Posting…");
-    var work = $("dc-img").checked ? boardBlob().then(function (blob) {
-      if (blob.size <= 8 * 1024 * 1024) return { blob: blob, name: "bingo.png" };
-      return null;
-    }) : Promise.resolve(null);
+    var work = $("dc-img").checked ? boardBlob(8 * 1024 * 1024).then(function (blob) { return { blob: blob, name: "bingo.png" }; }) : Promise.resolve(null);
     work.then(function (img) {
       var fd = new FormData();
       fd.append("payload_json", JSON.stringify({ content: content, allowed_mentions: { parse: [] } }));
@@ -515,5 +538,14 @@
   });
 
   window.addEventListener("bingo-settings", render);
+  /* the browser's Back button can bring back an old copy of the page, so load it fresh */
+  window.addEventListener("pageshow", function (e) { if (e.persisted) location.reload(); });
+  /* changed in another tab: pick that up, so this tab doesn't save an old copy over it */
+  window.addEventListener("storage", function () {
+    var b = Store.boards.get(id);
+    if (!b) { location.reload(); return; }
+    board = b; board.state = board.state || {}; render();
+    if (dlg.open) syncDialog();
+  });
   render();
 })();

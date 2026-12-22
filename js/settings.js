@@ -84,6 +84,8 @@ var Settings = (function () {
     });
     hw.append(hl, hh, hrows, hadd); form.append(hw);
 
+    form.append(buildBackup());
+
     var row = document.createElement("div"); row.className = "row";
     var done = document.createElement("button"); done.type = "button"; done.className = "btn primary"; done.textContent = "Done";
     done.addEventListener("click", function () { dlg.close(); });
@@ -94,6 +96,60 @@ var Settings = (function () {
       if (keep.length !== l.length) hooks.save(keep);
     });
   }
+  function buildBackup() {
+    function mk(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; }
+    function many(n, word) { return n + " " + word + (n === 1 ? "" : "s"); }
+    var w = mk("fieldset", "field"), pending = null;
+    var acts = mk("div", "actions"), down = mk("button", "btn small", "Download backup"), up = mk("button", "btn small", "Restore from backup");
+    down.type = up.type = "button"; down.id = "bk-down"; up.id = "bk-up";
+    var file = mk("input"); file.type = "file"; file.id = "bk-file"; file.accept = ".json,application/json"; file.hidden = true;
+    var msg = mk("p", "hint"); msg.id = "bk-msg"; msg.setAttribute("role", "status"); msg.hidden = true;
+    var ask = mk("div", "actions"); ask.hidden = true;
+    var yes = mk("button", "btn small primary", "Restore it"), no = mk("button", "btn small", "Cancel"); yes.type = no.type = "button"; yes.id = "bk-yes";
+    ask.append(yes, no); acts.append(down, up, file);
+    w.append(mk("legend", "", "Backup"), mk("p", "hint", "Saves all your boards, photos, lists and point systems in one file. Use it to get them back or move them to another device. Discord webhooks aren't included, so you'd add those again on a new device."), acts, msg, ask);
+    function say(t, bad) { msg.hidden = !t; msg.textContent = t || ""; msg.style.color = bad ? "var(--danger)" : ""; }
+    function reset() { pending = null; ask.hidden = true; say(""); }
+    down.addEventListener("click", function () {
+      reset(); down.disabled = true; say("Making your backup…");
+      Store.backup.make(get()).then(function (blob) {
+        var a = document.createElement("a"), d = new Date();
+        a.href = URL.createObjectURL(blob);
+        a.download = "bingo-backup-" + d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2) + ".json";
+        document.body.append(a); a.click(); a.remove();
+        setTimeout(function () { URL.revokeObjectURL(a.href); }, 10000);
+        say("Backup downloaded. Keep it somewhere safe.");
+      }).catch(function () { say("The backup couldn't be made. Reload the page and try again.", true); })
+        .then(function () { down.disabled = false; });
+    });
+    up.addEventListener("click", function () { file.click(); });
+    file.addEventListener("change", function () {
+      var f = file.files[0]; file.value = ""; if (!f) return;
+      reset();
+      f.text().then(function (t) {
+        pending = Store.backup.parse(t);
+        say("Backup from " + Store.fmtDate(pending.savedAt) + ": " + many(pending.boards.length, "board") + ", " + many(pending.lists.length, "list") + ", " +
+          many(pending.points.length, "point system") + ", " + many(Object.keys(pending.photos).length, "photo") +
+          ". Anything in the backup goes back to how it was then. Anything newer that isn't in it stays.");
+        ask.hidden = false;
+      }).catch(function () { say("That file isn't a backup from this site.", true); });
+    });
+    no.addEventListener("click", reset);
+    yes.addEventListener("click", function () {
+      if (!pending) return;
+      var d = pending; pending = null; ask.hidden = true; say("Restoring…");
+      Store.backup.restore(d).then(function () {
+        if (d.settings && typeof d.settings === "object") {
+          var p = {}; Object.keys(defaults).forEach(function (k) { if (typeof d.settings[k] === typeof defaults[k]) p[k] = d.settings[k]; });
+          try { localStorage.setItem(KEY, JSON.stringify(p)); } catch (e) {}
+        }
+        location.reload();
+      }).catch(function () { say("The restore didn't finish. This browser may be out of space. Your boards weren't changed.", true); });
+    });
+    dlgReset = reset;
+    return w;
+  }
+  var dlgReset = null;
   function drawHooks() {
     var host = document.getElementById("set-hooks"), list = hooks.all(); host.textContent = "";
     if (!list.length) { var p0 = document.createElement("p"); p0.className = "hint"; p0.textContent = "No webhooks yet."; host.append(p0); }
@@ -115,7 +171,7 @@ var Settings = (function () {
     var s = get();
     document.getElementById("set-name").value = s.name;
     toggles.forEach(function (t) { document.getElementById("set-" + t[0]).checked = !!s[t[0]]; });
-    drawHooks();
+    drawHooks(); dlgReset();
     dlg.showModal();
   }
 
@@ -123,7 +179,7 @@ var Settings = (function () {
   (function migrate() {
     try {
       var d = JSON.parse(localStorage.getItem("bingo.discord.v1") || "{}");
-      if (d.user && !get().name) set({ name: d.user });
+      if (d.user && !("name" in JSON.parse(localStorage.getItem(KEY) || "{}"))) set({ name: d.user });
     } catch (e) {}
   })();
 

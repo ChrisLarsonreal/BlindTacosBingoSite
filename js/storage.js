@@ -34,6 +34,12 @@ var Store = (function () {
       else l.push({ id: uid(), name: name, items: items, updatedAt: Date.now() });
       write(LK, l);
     },
+    /* "Games" becomes "Games (2)" when that name is taken, so a new list never replaces an old one */
+    freeName: function (name) {
+      var used = read(LK).map(function (x) { return x.name.toLowerCase(); }), out = name, k = 2;
+      while (used.indexOf(out.toLowerCase()) > -1) out = name + " (" + k++ + ")";
+      return out;
+    },
     update: function (id, name, items) {
       var l = read(LK), hit = l.filter(function (x) { return x.id === id; })[0];
       if (hit) { hit.name = name; hit.items = items; hit.updatedAt = Date.now(); write(LK, l); }
@@ -92,7 +98,9 @@ var Store = (function () {
       var s = Math.min(1, 700 / Math.max(bmp.width, bmp.height));
       var c = document.createElement("canvas");
       c.width = Math.round(bmp.width * s); c.height = Math.round(bmp.height * s);
-      c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height);
+      var x = c.getContext("2d");
+      x.fillStyle = "#fff"; x.fillRect(0, 0, c.width, c.height);   // see-through pictures get white behind them, not black
+      x.drawImage(bmp, 0, 0, c.width, c.height);
       return new Promise(function (res, rej) {
         c.toBlob(function (b) { b ? res(b) : rej(new Error("encode")); }, "image/jpeg", 0.85);
       });
@@ -109,9 +117,65 @@ var Store = (function () {
     remove: function (id) { return tx("readwrite", function (s) { return s.delete(id); }).catch(function () {}); }
   };
 
+  /* ----- backup: one file with every board, list, point system and photo ----- */
+  function photoIds(b) {
+    return Object.keys(b.state || {}).map(function (k) { return b.state[k] && b.state[k].photo; }).filter(Boolean);
+  }
+  function toDataUrl(blob) {
+    return new Promise(function (res, rej) {
+      var r = new FileReader(); r.onload = function () { res(r.result); }; r.onerror = function () { rej(r.error); }; r.readAsDataURL(blob);
+    });
+  }
+  var backup = {
+    make: function (settings) {
+      var data = { app: "blindtaco-bingo", version: 1, savedAt: Date.now(), settings: settings, boards: read(BK), lists: read(LK), points: read(PK), photos: {} };
+      var ids = [].concat.apply([], data.boards.map(photoIds));
+      return ids.reduce(function (p, id) {
+        return p.then(function () { return photos.get(id); }).then(function (bl) {
+          if (bl) return toDataUrl(bl).then(function (u) { data.photos[id] = u; });
+        });
+      }, Promise.resolve()).then(function () { return new Blob([JSON.stringify(data)], { type: "application/json" }); });
+    },
+    /* reads a backup file's text; throws if it isn't one */
+    parse: function (text) {
+      var d = JSON.parse(text);
+      function ok(l, f) { return Array.isArray(l) && l.every(function (x) { return x && typeof x.id === "string" && typeof x.name === "string" && f(x); }); }
+      if (!d || d.app !== "blindtaco-bingo" || d.version !== 1 ||
+        !ok(d.boards, function (b) { return Array.isArray(b.cells) && b.size > 0 && b.cells.length === b.size * b.size && (!b.state || typeof b.state === "object"); }) ||
+        !ok(d.lists, function (l) { return Array.isArray(l.items); }) ||
+        !ok(d.points, function (p) { return !p.bonuses || Array.isArray(p.bonuses); })) throw new Error("not a backup");
+      d.photos = d.photos || {};
+      return d;
+    },
+    /* puts everything in the backup back; things that aren't in the backup are left alone */
+    restore: function (d) {
+      var had = {}, keep = {}, olds = read(BK);
+      d.boards.forEach(function (b) { photoIds(b).forEach(function (id) { keep[id] = 1; }); had[b.id] = 1; });
+      return Object.keys(d.photos).reduce(function (p, id) {
+        if (!/^data:image\//.test(d.photos[id])) return p;
+        return p.then(function () { return fetch(d.photos[id]); }).then(function (r) { return r.blob(); })
+          .then(function (bl) { return tx("readwrite", function (s) { return s.put(bl, id); }); });
+      }, Promise.resolve()).then(function () {
+        var before = [BK, LK, PK].map(function (k) { return [k, localStorage.getItem(k)]; });
+        try {
+          [[BK, d.boards], [LK, d.lists], [PK, d.points]].forEach(function (x) {
+            var ids = {}; x[1].forEach(function (y) { ids[y.id] = 1; });
+            write(x[0], read(x[0]).filter(function (y) { return !ids[y.id]; }).concat(x[1]));
+          });
+        } catch (e) {   // out of room: put everything back the way it was
+          before.forEach(function (x) { localStorage.removeItem(x[0]); });
+          before.forEach(function (x) { if (x[1] !== null) localStorage.setItem(x[0], x[1]); });
+          throw e;
+        }
+        /* photos that only the replaced boards used */
+        olds.forEach(function (b) { if (had[b.id]) photoIds(b).forEach(function (id) { if (!keep[id]) photos.remove(id); }); });
+      });
+    }
+  };
+
   /* ----- helpers ----- */
   function cleanItems(text) {
-    var seen = {}, out = [];
+    var seen = Object.create(null), out = [];
     String(text).split(/\r?\n/).forEach(function (l) {
       var t = l.trim();
       if (t && !seen[t.toLowerCase()]) { seen[t.toLowerCase()] = 1; out.push(t); }
@@ -137,9 +201,9 @@ var Store = (function () {
     return cells;
   }
   function centerLabel(b) { var m = centerMode(b); return m === "free" ? "free space" : m === "custom" ? "custom center" : "no free space"; }
-  /* done = has a photo or was marked; green is shown only when the player marked it */
+  /* done = has a photo or was marked; green is shown only on marked squares without a photo */
   function effMark(s) { return s && (s.photo || s.mark === "green") ? "green" : null; }
-  function isGreen(s) { return !!(s && s.mark === "green"); }
+  function isGreen(s) { return !!(s && s.mark === "green" && !s.photo); }
   /* square shapes: h = height as a multiple of width, bw = widest the board gets in px */
   var shapes = {
     square: { label: "Square", ar: "1 / 1", h: 1, bw: 1100 },
@@ -148,6 +212,7 @@ var Store = (function () {
   };
   function shapeOf(b) { return shapes[b && b.shape] || shapes.square; }
   /* ----- bingo lines and points ----- */
+  function round2(n) { return Math.round(n * 100) / 100; }   // hides things like 0.30000000000000004
   function isDone(b, i) { return b.cells[i] === null || !!effMark(b.state && b.state[i]); }
   function winLines(b) {
     var n = b.size, lines = [], d1 = [], d2 = [], r, c;
@@ -175,8 +240,8 @@ var Store = (function () {
       if (mo) media += mediaPts(mo, st.amount);
     });
     var bingoPts = sys ? lines.length * (+sys.bingo || 0) : 0, fullPts = sys && full ? (+sys.full || 0) : 0;
-    return { lines: lines, full: full, done: done, tile: tile, bonus: bonus, media: media, bingoPts: bingoPts, fullPts: fullPts,
-             total: tile + bonus + media + bingoPts + fullPts };
+    return { lines: lines, full: full, done: done, tile: round2(tile), bonus: round2(bonus), media: round2(media), bingoPts: round2(bingoPts), fullPts: fullPts,
+             total: round2(tile + bonus + media + bingoPts + fullPts) };
   }
   /* small tag text for a square: bonus name and/or amount watched */
   function chipText(sys, st) {
@@ -192,12 +257,12 @@ var Store = (function () {
     var n = (t || "").length;
     return n <= 16 ? 0.09 : n <= 28 ? 0.078 : n <= 44 ? 0.066 : n <= 64 ? 0.058 : 0.05;
   }
-  function fmtDelta(d) { return (d > 0 ? "+" : "") + d; }
+  function fmtDelta(d) { d = round2(d); return (d > 0 ? "+" : "") + d; }
   function fmtDate(ts) { return new Date(ts).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" }); }
 
   return {
     capSize: capSize, mediaPts: mediaPts, unitText: unitText, defaultMedia: function () { return JSON.parse(JSON.stringify(DEFAULT_MEDIA)); }, chipText: chipText,
-    boards: boards, lists: lists, points: points, photos: photos,
+    boards: boards, lists: lists, points: points, photos: photos, backup: backup,
     centerMode: centerMode, centerIndex: centerIndex, centerLabel: centerLabel, isDone: isDone, winLines: winLines, stats: stats, fmtDelta: fmtDelta,
     effMark: effMark, isGreen: isGreen, shapes: shapes, shapeOf: shapeOf, uid: uid, cleanItems: cleanItems, shuffle: shuffle, needed: needed, buildCells: buildCells, fmtDate: fmtDate
   };

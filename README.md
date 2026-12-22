@@ -13,7 +13,7 @@ Cloudflare Pages and Netlify also work: drag the folder in and you are done.
 
 ## Where your data lives
 
-Boards, lists and photos are saved in the browser you use, on that device only. They are not on GitHub and do not sync between your phone and PC. Clearing the site's data in your browser deletes them. Use "Save as image" on a finished board to keep a copy.
+Boards, lists and photos are saved in the browser you use, on that device only. They are not on GitHub and do not sync between your phone and PC. Clearing the site's data in your browser deletes them. To keep a copy or move to another device, open Settings and use "Download backup", then "Restore from backup" on the other one. Discord webhooks are left out of the backup file.
 
 ## Post to Discord
 
@@ -25,4 +25,8 @@ The "Post to Discord" button on a confirmed board sends a message and a picture 
 
 A webhook is used instead of a bot token on purpose: everything on a GitHub Pages site is public, so a bot token placed in it could be stolen and abused. A webhook can post a message with a picture but can't do anything else. Each person who uses the site pastes their own link once per browser. If a webhook link ever leaks, delete it in Discord's Webhooks settings and make a new one.
 
-In your message you can use `{user}`, `{square}`, `{board}`, `{points}` and `{change}`. The default is `{user} completed {square} on {board}!`.
+The message is filled in for you with your name (from Settings), the square and the board. You can edit it before you post.
+
+## Changing the code
+
+When you change a file in `css` or `js`, raise the `?v=` number after it in `index.html` and `board.html`, so browsers load the new version instead of an old saved copy.

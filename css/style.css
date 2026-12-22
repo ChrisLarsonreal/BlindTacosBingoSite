@@ -199,3 +199,10 @@ input[type=number]:focus{border-color:var(--red);outline:none;box-shadow:0 0 0 3
 @media (max-width:560px){.hook-row{grid-template-columns:1fr auto}.hook-row input:nth-child(2){grid-column:1 / -1;order:3}}
 .shuffle-nav{gap:8px}
 .shuffle-count{font-weight:700;font-size:.9rem;color:#fff}
+
+/* phones: thinner gaps so the squares get more of the screen */
+@media (max-width:560px){
+  .bgrid{--g:5px;padding:7px;border-radius:16px}
+  .cell,.cell.green::after{border-radius:7px}
+  .cell .txt{padding:2px}
+}
