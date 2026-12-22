@@ -39,13 +39,17 @@
 <dialog id="cell-dlg" aria-labelledby="cell-title">
   <div class="sheet">
     <h2 id="cell-title"></h2>
-    <img class="preview" id="preview" alt="" hidden>
-    <div class="actions">
-      <label class="btn" for="photo-in" id="photo-label">Add photo</label>
-      <input type="file" id="photo-in" accept="image/*" hidden>
-      <button class="btn danger" type="button" id="photo-rm" hidden>Remove photo</button>
+    <div class="drop" id="drop">
+      <img class="preview" id="preview" alt="" draggable="false" hidden>
+      <div class="actions">
+        <label class="btn" for="photo-in" id="photo-label">Add photo</label>
+        <input type="file" id="photo-in" accept="image/*" hidden>
+        <button class="btn danger" type="button" id="photo-rm" hidden>Remove photo</button>
+        <span class="hint drop-tip">or drag a photo here</span>
+      </div>
+      <div class="drop-over" id="drop-over" aria-hidden="true">Drop photo here</div>
     </div>
-    <p class="hint" id="photo-err" hidden></p>
+    <p class="hint" id="photo-err" role="status" hidden></p>
     <div class="field" id="done-wrap">
       <label class="check"><input type="checkbox" id="m-done"><span>Mark as done</span></label>
       <p class="hint" id="done-hint"></p>

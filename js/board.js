@@ -192,6 +192,7 @@
   }
   function syncDialog() {
     var s = st(openIdx), pv = $("preview"), free = isFree(openIdx), ps = sys();
+    $("drop-over").textContent = s.photo ? "Drop to replace photo" : "Drop photo here";
     $("photo-label").textContent = s.photo ? "Replace photo" : "Add photo";
     $("photo-rm").hidden = !s.photo;
     pv.hidden = !s.photo;
@@ -250,16 +251,65 @@
   });
   $("photo-in").addEventListener("change", function () {
     var f = this.files[0]; this.value = "";
-    if (!f) return;
-    var i = openIdx, old = st(i).photo;
-    Store.photos.put(f).then(function (pid) {
+    if (f) addPhoto(f);
+  });
+  function photoMsg(t) { var e = $("photo-err"); e.hidden = !t; e.textContent = t || ""; }
+  function addPhoto(f) {
+    var i = openIdx;
+    photoMsg("");
+    return Store.photos.put(f).then(function (pid) {
+      var old = st(i).photo;
       commit(function () { st(i).photo = pid; });
       if (old) { Store.photos.remove(old); delete urls[old]; }
       syncDialog();
+    }).catch(function () { photoMsg("That image couldn't be read. Try a JPG or PNG."); });
+  }
+
+  /* ----- drag and drop a photo from a folder, the desktop or another web page ----- */
+  var ownDrag = false, dropTurn = 0, sheet = dlg.querySelector(".sheet");
+  function isPhotoDrag(e) {
+    var t = e.dataTransfer ? Array.from(e.dataTransfer.types) : [];
+    return !ownDrag && (t.indexOf("Files") > -1 || t.indexOf("text/uri-list") > -1);
+  }
+  function showDrop(on) { $("drop").classList.toggle("over", on); }
+  /* address of a picture dragged from a page; the page's HTML has the picture even when it is wrapped in a link */
+  function draggedUrl(dt) {
+    var im = new DOMParser().parseFromString(dt.getData("text/html") || "", "text/html").querySelector("img");
+    var link = (dt.getData("text/uri-list") || "").split(/\r?\n/).filter(function (l) { return l && l[0] !== "#"; })[0];
+    return [im && im.getAttribute("src"), link].filter(function (u) { return u && /^(https?:|data:image\/)/i.test(u); })[0] || null;
+  }
+  function addFromUrl(u) {
+    var turn = ++dropTurn, ctl = new AbortController(), timer = setTimeout(function () { ctl.abort(); }, 15000);
+    photoMsg("Getting the photo…");
+    fetch(u, { signal: ctl.signal, referrerPolicy: "no-referrer", credentials: "omit" }).then(function (r) {
+      if (!r.ok) throw new Error("http");
+      return r.blob();
+    }).then(function (b) {
+      if (b.type && !/^(image\/|application\/octet-stream)/.test(b.type)) throw new Error("not an image");
+      if (turn === dropTurn) return addPhoto(b);
     }).catch(function () {
-      var e = $("photo-err"); e.hidden = false;
-      e.textContent = "That image couldn't be read. Try a JPG or PNG.";
-    });
+      if (turn === dropTurn) photoMsg("Couldn't grab a picture from that site. Save the image to your computer first, then drag it in from there.");
+    }).then(function () { clearTimeout(timer); });
+  }
+  document.addEventListener("dragstart", function () { ownDrag = true; });
+  document.addEventListener("dragend", function () { ownDrag = false; });
+  /* a missed drop does nothing, instead of the browser leaving the board to open the picture */
+  window.addEventListener("dragover", function (e) {
+    if (!isPhotoDrag(e)) return;
+    var over = dlg.open && sheet.contains(e.target);
+    e.preventDefault(); e.dataTransfer.dropEffect = over ? "copy" : "none"; showDrop(over);
+  });
+  window.addEventListener("dragleave", function (e) { if (!e.relatedTarget) showDrop(false); });
+  window.addEventListener("drop", function (e) {
+    showDrop(false);
+    if (!isPhotoDrag(e)) return;
+    e.preventDefault();
+    if (!dlg.open || !sheet.contains(e.target)) return;
+    var fs = Array.from(e.dataTransfer.files), f = fs.filter(function (x) { return /^image\//.test(x.type); })[0] || fs[0];
+    dropTurn++;
+    if (f) { addPhoto(f); return; }
+    var u = draggedUrl(e.dataTransfer);
+    if (u) addFromUrl(u); else photoMsg("That isn't a picture. Try dragging an image.");
   });
   $("photo-rm").addEventListener("click", function () {
     var i = openIdx, s = st(i); if (!s.photo) return;
@@ -267,7 +317,7 @@
     commit(function () { s.photo = null; }); syncDialog();
   });
   $("cell-done").addEventListener("click", function () { dlg.close(); });
-  dlg.addEventListener("close", function () { dialogBase = null; });
+  dlg.addEventListener("close", function () { dialogBase = null; dropTurn++; showDrop(false); });
 
   /* ----- save as image ----- */
   function wrapLines(ctx, text, maxW) {
