@@ -342,13 +342,17 @@
     if (cur) lines.push(cur);
     return lines;
   }
-  /* PNG of the canvas, made smaller step by step if it is over the size limit */
-  function pngUnder(cv, max) {
-    return new Promise(function (resolve) { cv.toBlob(resolve, "image/png"); }).then(function (b) {
-      if (!b || b.size <= max || cv.width < 500) return b;
-      var c = document.createElement("canvas"); c.width = Math.round(cv.width * 0.8); c.height = Math.round(cv.height * 0.8);
+  /* Best picture that fits the size limit: a PNG if it fits, then a WebP at the same size (looks the same, much smaller file),
+     and only then fewer pixels. Safari can't make WebP and hands back a PNG, which the size check skips over. */
+  function encode(cv, type, q) { return new Promise(function (resolve) { cv.toBlob(resolve, type, q); }); }
+  function bestUnder(cv, max) {
+    return [["image/png"], ["image/webp", 0.95], ["image/webp", 0.9]].reduce(function (p, t) {
+      return p.then(function (b) { return b && b.size <= max ? b : encode(cv, t[0], t[1]); });
+    }, Promise.resolve(null)).then(function (b) {
+      if (b && b.size <= max || cv.width < 500) return b;
+      var c = document.createElement("canvas"); c.width = Math.round(cv.width * 0.85); c.height = Math.round(cv.height * 0.85);
       var x = c.getContext("2d"); x.imageSmoothingQuality = "high"; x.drawImage(cv, 0, 0, c.width, c.height);
-      return pngUnder(c, max);
+      return bestUnder(c, max);
     });
   }
   /* Draws the board the way the page shows it: cream paper, red frame with a navy outline and shadow,
@@ -363,8 +367,10 @@
     var gx = n > 1 ? Math.max(GAP, (inner - PAD * 2 - n * TW) / (n - 1)) : 0;
     var gy = n > 1 ? Math.max(GAP, (inner - PAD * 2 - n * TH) / (n - 1)) : 0;
     var fx = M, fy = M, ox = fx + BORDER + PAD, oy = fy + BORDER + PAD;
-    var cv = document.createElement("canvas"); cv.width = CW; cv.height = CH;
-    var ctx = cv.getContext("2d");
+    var cv = document.createElement("canvas"); 
+    /* laid out at 240px per square, then drawn up to 3.2 times bigger (4096px at most) so it stays sharp when zoomed in */
+    var Z = Math.min(3.2, 4096 / CW); cv.width = Math.floor(CW * Z); cv.height = Math.floor(CH * Z);
+    var ctx = cv.getContext("2d"); ctx.scale(Z, Z); ctx.imageSmoothingQuality = "high";
     var FONT = '"DM Sans", system-ui, sans-serif';
 
     /* transparent background: nothing is painted behind the frame */
@@ -444,7 +450,7 @@
           ctx.fillStyle = "#fff"; ctx.fillText(tx, cx + 7 * k, cy + chh / 2 + 1);
         }
       });
-      return pngUnder(cv, maxBytes || Infinity);
+      return bestUnder(cv, maxBytes || Infinity);
     });
   }
   function saveImage() {
@@ -519,12 +525,19 @@
     var content = dcText();
     if (!content.trim() && !$("dc-img").checked) { dcStatus("Write a message or attach the picture.", true); return; }
     $("dc-post").disabled = true; dcStatus("Posting…");
-    var work = $("dc-img").checked ? boardBlob(8 * 1024 * 1024).then(function (blob) { return { blob: blob, name: "bingo.png" }; }) : Promise.resolve(null);
-    work.then(function (img) {
+    function picture(mb) {
+      return boardBlob(mb * 1024 * 1024).then(function (blob) { return { blob: blob, name: blob.type === "image/webp" ? "bingo.webp" : "bingo.png" }; });
+    }
+    var work = $("dc-img").checked ? picture(9.5) : Promise.resolve(null);
+    function send(img) {
       var fd = new FormData();
       fd.append("payload_json", JSON.stringify({ content: content, allowed_mentions: { parse: [] } }));
       if (img) fd.append("files[0]", img.blob, img.name);
       return fetch(hook + (hook.indexOf("?") < 0 ? "?wait=true" : "&wait=true"), { method: "POST", body: fd });
+    }
+    work.then(function (img) {
+      /* too big for this server: try once more with a smaller file */
+      return send(img).then(function (r) { return r.status === 413 && img ? picture(7).then(send) : r; });
     }).then(function (r) {
       if (r.ok) { dcStatus("Posted!"); setTimeout(function () { ddlg.close(); }, 900); return; }
       var why = r.status === 404 || r.status === 401 ? "Discord doesn't recognize that webhook. It may have been deleted, so make a new one."

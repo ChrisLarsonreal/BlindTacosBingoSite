@@ -92,17 +92,17 @@ var Store = (function () {
       });
     });
   }
-  /* shrinks to 700px on the long side so lots of photos stay small */
+  /* at most 1600px on the long side: sharp in the board picture, but lots of photos still fit */
   function shrink(file) {
     return createImageBitmap(file).then(function (bmp) {
-      var s = Math.min(1, 700 / Math.max(bmp.width, bmp.height));
+      var s = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
       var c = document.createElement("canvas");
       c.width = Math.round(bmp.width * s); c.height = Math.round(bmp.height * s);
       var x = c.getContext("2d");
       x.fillStyle = "#fff"; x.fillRect(0, 0, c.width, c.height);   // see-through pictures get white behind them, not black
-      x.drawImage(bmp, 0, 0, c.width, c.height);
+      x.imageSmoothingQuality = "high"; x.drawImage(bmp, 0, 0, c.width, c.height);
       return new Promise(function (res, rej) {
-        c.toBlob(function (b) { b ? res(b) : rej(new Error("encode")); }, "image/jpeg", 0.85);
+        c.toBlob(function (b) { b ? res(b) : rej(new Error("encode")); }, "image/jpeg", 0.93);
       });
     });
   }
