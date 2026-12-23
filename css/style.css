@@ -64,10 +64,17 @@ button,input,textarea,select{font:inherit;color:inherit}
 .card:hover{transform:translate(-2px,-2px);box-shadow:8px 8px 0 var(--red)}
 .card a.open{position:absolute;inset:0;border-radius:15px}
 .card a.open:focus-visible{outline-offset:3px}
-.mini{display:grid;gap:3px;aspect-ratio:1;width:100%;max-width:180px;margin:0 auto;padding:5px;background:var(--red);border-radius:10px}
+.mini{display:grid;grid-template-columns:repeat(var(--n),1fr);pointer-events:none;gap:3px;aspect-ratio:1;width:100%;max-width:180px;margin:0 auto;padding:5px;background:var(--red);border-radius:10px}
 .mini i{background:#fff;border-radius:2px}
 .mini i.free{background:var(--gold)}
 .mini i.on{background:var(--green)}
+/* pictures on the home screen: a bigger preview that keeps the board's square shape */
+.mini.pics{max-width:240px;grid-template-rows:repeat(var(--n),minmax(0,1fr))}
+.mini.pics i{position:relative;overflow:hidden;min-width:0;min-height:0}
+.mini.pics img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.mini.pics[data-shape="portrait"]{grid-template-columns:repeat(var(--n),calc((100% - (var(--n) - 1) * 3px) / var(--n) * 2 / 3));justify-content:space-between}
+.mini.pics[data-shape="landscape"]{grid-template-rows:none;align-content:space-between}
+.mini.pics[data-shape="landscape"] i{aspect-ratio:3/2}
 .card h3{font-size:1.3rem;font-weight:800;overflow-wrap:anywhere}
 .card-actions{display:flex;justify-content:flex-end;gap:8px;position:relative;z-index:1}
 .tag{display:inline-block;font-size:.72rem;font-weight:800;letter-spacing:.03em;border:2px solid var(--navy);background:var(--gold);color:var(--navy);border-radius:99px;padding:0 9px;vertical-align:middle}

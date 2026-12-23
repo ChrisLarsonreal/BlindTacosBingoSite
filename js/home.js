@@ -28,6 +28,18 @@
   }
 
   /* ----- boards ----- */
+  var urls = {};   // photo id -> promise of an object URL, so redrawing doesn't reload pictures
+  function showPhoto(square, s) {
+    var img = el("img"), p = s.pos || { x: 50, y: 50 };
+    img.alt = ""; img.style.objectPosition = p.x + "% " + p.y + "%";
+    urls[s.photo] = urls[s.photo] || Store.photos.get(s.photo).then(function (blob) { return blob ? URL.createObjectURL(blob) : null; });
+    /* the square stays green until the picture is ready, and stays that way if it can't be read */
+    urls[s.photo].then(function (u) {
+      if (!u) return;
+      img.onload = function () { square.append(img); };
+      img.src = u;
+    }).catch(function () {});
+  }
   function renderBoards() {
     var host = $("boards"); host.textContent = "";
     var list = Store.boards.all().sort(function (a, b) { return b.createdAt - a.createdAt; });
@@ -37,7 +49,7 @@
       e.append(el("h2", null, "No boards yet"), el("p", null, "Start a new board, add your list, and it gets shuffled onto a card."));
       host.append(e); return;
     }
-    var grid = el("div", "grid");
+    var grid = el("div", "grid"), pics = Settings.get().homePhotos;
     list.forEach(function (b) {
       var c = el("article", "card");
       var a = el("a", "open"); a.href = "board.html?id=" + encodeURIComponent(b.id); a.setAttribute("aria-label", "Open " + b.name);
@@ -45,11 +57,13 @@
       var h = el("h3", null, b.name);
       if (b.status !== "confirmed") { h.append(" "); h.append(el("span", "tag", "Draft")); }
       var mini = el("div", "mini"), sh = Store.shapeOf(b), mid = Store.centerIndex(b), cm = Store.centerMode(b);
-      mini.style.gridTemplateColumns = "repeat(" + b.size + ",1fr)";
+      mini.style.setProperty("--n", b.size);
+      if (pics) { mini.classList.add("pics"); mini.dataset.shape = b.shape || "square"; }
       b.cells.forEach(function (cell, i) {
         var s = document.createElement("i"), st = b.state && b.state[i];
         if (Store.effMark(st)) s.className = "on";
         else if (cell === null || (i === mid && cm === "custom")) s.className = "free";
+        if (pics && st && st.photo) showPhoto(s, st);
         mini.append(s);
       });
       var m = el("p", "meta", b.size + "×" + b.size + " · " + Store.centerLabel(b) + " · " + sh.label.split(" ")[0].toLowerCase() + " · " + Store.fmtDate(b.createdAt));
@@ -273,5 +287,6 @@
   window.addEventListener("pageshow", function (e) { if (e.persisted) location.reload(); });
   /* something changed in another tab */
   window.addEventListener("storage", renderAll);
+  window.addEventListener("bingo-settings", renderBoards);
   renderAll(); refresh();
 })();

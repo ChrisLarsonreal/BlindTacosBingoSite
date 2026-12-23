@@ -2,7 +2,7 @@
    Pages listen for the "bingo-settings" event on window to redraw when something changes. */
 var Settings = (function () {
   var KEY = "bingo.settings.v1";
-  var defaults = { name: "", showBonus: true, showDoneText: true, showBreakdown: true, discordImage: true };
+  var defaults = { name: "", showBonus: true, showDoneText: true, showBreakdown: true, discordImage: true, homePhotos: true };
 
   function get() {
     var saved = {};
@@ -43,6 +43,7 @@ var Settings = (function () {
 
   var dlg = null;
   var toggles = [
+    ["homePhotos", "Show pictures on the home screen", "Turn this off to show completed squares as plain green on your board previews."],
     ["showBonus", "Show bonus tags on squares", "The small tag in a square's corner, like “New anime”."],
     ["showDoneText", "Show the square's text once it's completed", "Turn this off to show only the picture or green on completed squares."],
     ["showBreakdown", "Show the points breakdown", "The line under your total, like “2 tiles +6 · bonus +6”."],
