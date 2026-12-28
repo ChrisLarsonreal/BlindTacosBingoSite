@@ -87,6 +87,14 @@
       pp.append(psel); opts.append(pp);
     }
 
+    var hp = el("label", "shape-pick", "Discord "); hp.setAttribute("for", "hook-sel");
+    var hsel = el("select"); hsel.id = "hook-sel"; hp.append(hsel); opts.append(hp);
+    fillBoardHook();
+    hsel.addEventListener("change", function () {
+      if (hsel.value === "+") { Settings.open(); fillBoardHook(); return; }
+      board.hookId = hsel.value; save();
+    });
+
     var mainb = el("div", "act-group"); act.append(mainb);
     if (!confirmed) {
       var lim = typeof board.shuffleLimit === "number" ? board.shuffleLimit : null;
@@ -117,6 +125,18 @@
       var img = el("button", "btn", "Save as image"); img.type = "button";
       img.addEventListener("click", saveImage);
       mainb.append(dc, img);
+      var score = el("div", "act-group"); act.append(score);
+      var pts = lastPts();
+      var add = el("button", "btn", "Copy /add" + (pts ? " (" + Store.fmtDelta(pts) + ")" : "")); add.type = "button"; add.id = "sb-add-btn";
+      add.title = "Copy the Scoreboarder command for your last points";
+      add.addEventListener("click", function () {
+        if (board.sbName && board.sbUser && lastPts()) copyText(addCmd(lastPts()), add); else openScore();
+      });
+      var show = el("button", "btn", "Copy /show"); show.type = "button"; show.id = "sb-show-btn";
+      show.addEventListener("click", function () { if (board.sbName) copyText(showCmd(), show); else openScore(); });
+      var ed = el("button", "btn small", "Edit"); ed.type = "button"; ed.id = "sb-edit-btn";
+      ed.setAttribute("aria-label", "Edit Scoreboarder settings"); ed.addEventListener("click", openScore);
+      score.append(add, show, ed);
     }
     var ico = el("div", "act-group icons"); act.append(ico);
     var GEAR = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>';
@@ -187,6 +207,13 @@
     });
     fitText();
   }
+  /* which webhook this board posts to */
+  function fillBoardHook() {
+    var sel = $("hook-sel"); if (!sel) return;
+    var list = Settings.fillHookSelect(sel, board.hookId, "Not set");
+    var add = el("option", null, list.length ? "Add or edit\u2026" : "Add a webhook\u2026"); add.value = "+"; sel.append(add);
+  }
+  window.addEventListener("bingo-hooks", fillBoardHook);
   /* long names get smaller type until the whole name fits in its square */
   function fitText() {
     document.querySelectorAll("#grid .txt").forEach(function (t) {
@@ -400,6 +427,25 @@
       return bestUnder(c, max);
     });
   }
+  /* "Chris's Bingo" on its own red plate, so it can be read on Discord's dark and light themes */
+  function drawTitle(ctx, text, CW, top, h, shadow, border) {
+    var font = function (px) { return '800 ' + px + 'px "Bricolage Grotesque", "Trebuchet MS", sans-serif'; };
+    var size = Math.round(h * 0.6), pad = h * 0.55, maxW = CW - top * 2 - pad * 2;
+    ctx.save();
+    ctx.font = font(size);
+    var w = ctx.measureText(text).width;
+    if (w > maxW) { size = Math.floor(size * maxW / w); ctx.font = font(size); w = ctx.measureText(text).width; }
+    var pw = w + pad * 2, x = (CW - pw) / 2, r = h * 0.3;
+    ctx.fillStyle = "#10243a"; ctx.beginPath(); ctx.roundRect(x + shadow, top + shadow, pw, h, r); ctx.fill();
+    ctx.fillStyle = "#e5383b"; ctx.strokeStyle = "#10243a"; ctx.lineWidth = border;
+    ctx.beginPath(); ctx.roundRect(x + border / 2, top + border / 2, pw - border, h - border, r); ctx.fill(); ctx.stroke();
+    ctx.textAlign = "center"; ctx.lineJoin = "round";
+    ctx.lineWidth = size * 0.18; ctx.strokeStyle = "#10243a"; ctx.fillStyle = "#fff";
+    ctx.textBaseline = "alphabetic";   // set before measuring, so the letters land in the middle of the plate
+    var m = ctx.measureText(text), y = top + h / 2 + ((m.actualBoundingBoxAscent || 0) - (m.actualBoundingBoxDescent || 0)) / 2;
+    ctx.strokeText(text, CW / 2, y); ctx.fillText(text, CW / 2, y);
+    ctx.restore();
+  }
   /* Draws the board the way the page shows it: cream paper, red frame with a navy outline and shadow,
      white squares (spread to fill the frame), photos with captions, green marks, and bonus tags. */
   function boardBlob(maxBytes) {
@@ -408,13 +454,16 @@
     var GAP = Math.round(10 * k), PAD = Math.round(14 * k), BORDER = Math.round(4 * k), FR = Math.round(24 * k), CR = Math.round(10 * k);
     var SH = Math.round(8 * k), M = Math.round(24 * k);
     var inner = Math.max(n * TW + (n - 1) * GAP, n * TH + (n - 1) * GAP) + PAD * 2;   // square inside the border
-    var frame = inner + BORDER * 2, CW = frame + M * 2, CH = CW;
+    var frame = inner + BORDER * 2, CW = frame + M * 2;
+    /* title plate above the board, sized from the picture's width so it looks the same on every board size */
+    var TITLE = S.name ? S.name + "\u2019s Bingo" : "Bingo";
+    var PH = Math.round(CW * 0.105), TGAP = Math.round(CW * 0.022), CH = CW + PH + TGAP;
     var gx = n > 1 ? Math.max(GAP, (inner - PAD * 2 - n * TW) / (n - 1)) : 0;
     var gy = n > 1 ? Math.max(GAP, (inner - PAD * 2 - n * TH) / (n - 1)) : 0;
-    var fx = M, fy = M, ox = fx + BORDER + PAD, oy = fy + BORDER + PAD;
+    var fx = M, fy = M + PH + TGAP, ox = fx + BORDER + PAD, oy = fy + BORDER + PAD;
     var cv = document.createElement("canvas"); 
     /* laid out at 240px per square, then drawn up to 3.2 times bigger (4096px at most) so it stays sharp when zoomed in */
-    var Z = Math.min(3.2, 4096 / CW); cv.width = Math.floor(CW * Z); cv.height = Math.floor(CH * Z);
+    var Z = Math.min(3.2, 4096 / CH); cv.width = Math.floor(CW * Z); cv.height = Math.floor(CH * Z);
     var ctx = cv.getContext("2d"); ctx.scale(Z, Z); ctx.imageSmoothingQuality = "high";
     var FONT = '"DM Sans", system-ui, sans-serif';
 
@@ -430,9 +479,10 @@
       return Store.photos.get(st0.photo).then(function (bl) { return bl ? createImageBitmap(bl) : null; }).catch(function () { return null; });
     });
     var fontReady = document.fonts && document.fonts.load
-      ? Promise.all([document.fonts.load('600 20px "DM Sans"'), document.fonts.load('700 20px "DM Sans"')]).catch(function () {}) : Promise.resolve();
+      ? Promise.all([document.fonts.load('600 20px "DM Sans"'), document.fonts.load('700 20px "DM Sans"'), document.fonts.load('800 20px "Bricolage Grotesque"', TITLE)]).catch(function () {}) : Promise.resolve();
     return Promise.all([Promise.all(jobs), fontReady]).then(function (res) {
       var bmps = res[0];
+      drawTitle(ctx, TITLE, CW, M, PH, SH, BORDER);
       board.cells.forEach(function (text, i) {
         var st0 = board.state[i] || {}, green = Store.isGreen(st0), done = Store.isDone(board, i), bmp = bmps[i];
         var free = text === null, label = free ? "FREE" : text, special = free || isCustomCenter(i);
@@ -509,6 +559,42 @@
     });
   }
 
+  /* ----- Scoreboarder: copy the slash commands to paste into Discord ----- */
+  var sdlg = $("sb-dlg");
+  function lastPts() { return sys() && typeof board.lastDelta === "number" ? board.lastDelta : 0; }
+  function addCmd(pts) { return "/add scoreboard: " + (board.sbName || "") + " user: " + (board.sbUser || "") + " points: " + pts; }
+  function showCmd() { return "/show scoreboard: " + (board.sbName || ""); }
+  /* copies, and says so on the button; if the browser won't allow it, shows the text to copy by hand */
+  function copyText(text, btn) {
+    function failed() { if (!sdlg.open) openScore(); sbMsg("Couldn\u2019t copy automatically. Select this and copy it: " + text); }
+    if (!navigator.clipboard) { failed(); return; }
+    navigator.clipboard.writeText(text).then(function () {
+      if (sdlg.open) sbMsg("Copied: " + text);
+      var was = btn.dataset.label || btn.textContent; btn.dataset.label = was; btn.textContent = "Copied!";
+      setTimeout(function () { btn.textContent = was; delete btn.dataset.label; }, 1500);
+    }, failed);
+  }
+  function sbMsg(t) { var p = $("sb-msg"); p.hidden = !t; p.textContent = t || ""; }
+  function sbPreview() {
+    var p = $("sb-pts").value;
+    $("sb-add-text").textContent = addCmd(p);
+    $("sb-show-text").textContent = showCmd();
+    $("sb-copy-add").disabled = !(board.sbName && board.sbUser && p !== "" && +p !== 0);
+    $("sb-copy-show").disabled = !board.sbName;
+  }
+  function openScore() {
+    $("sb-name").value = board.sbName || ""; $("sb-user").value = board.sbUser || "";
+    $("sb-pts").value = lastPts() || "";
+    sbMsg(""); sbPreview(); sdlg.showModal();
+    (board.sbName ? board.sbUser ? $("sb-pts") : $("sb-user") : $("sb-name")).focus();
+  }
+  $("sb-name").addEventListener("input", function () { board.sbName = this.value.trim(); save(); sbMsg(""); sbPreview(); });
+  $("sb-user").addEventListener("input", function () { board.sbUser = this.value.trim(); save(); sbMsg(""); sbPreview(); });
+  $("sb-pts").addEventListener("input", function () { sbMsg(""); sbPreview(); });
+  $("sb-copy-add").addEventListener("click", function () { copyText(addCmd($("sb-pts").value), this); });
+  $("sb-copy-show").addEventListener("click", function () { copyText(showCmd(), this); });
+  $("sb-done").addEventListener("click", function () { sdlg.close(); });
+
   /* ----- post to Discord (webhook) ----- */
   var DK = "bingo.discord.v1", ddlg = $("dc-dlg");
   function dcLoad() { try { return JSON.parse(localStorage.getItem(DK) || "{}"); } catch (e) { return {}; } }
@@ -541,19 +627,22 @@
     sel.value = latest >= 0 ? latest : first;
     var nm = Settings.get().name;
     $("dc-as").textContent = nm ? "Posting as " + nm + ". Change your name in Settings." : "Add your name in Settings so posts say who completed it. For now it will say “Someone”.";
+    $("dc-hook").textContent = "";   // forget what was picked last time
     fillHooks();
     $("dc-img").checked = Settings.get().discordImage;
     dcEdited = false; dcStatus(""); dcPreview(); $("dc-post").disabled = false;
     ddlg.showModal();
     $("dc-msg").focus();
   }
+  /* starts on this board's webhook; picking another one here is only for this post */
   function fillHooks() {
-    var sel = $("dc-hook"), list = Settings.hooks.all().filter(function (h) { return Settings.hooks.valid(h.url); }), keep = sel.value || Settings.hooks.last();
-    sel.textContent = "";
-    list.forEach(function (h, i) { var o = el("option", null, h.name || "Webhook " + (i + 1)); o.value = h.id; sel.append(o); });
-    if (list.some(function (h) { return h.id === keep; })) sel.value = keep;
+    var sel = $("dc-hook"), list = Settings.fillHookSelect(sel, sel.value || board.hookId, "Pick a webhook");
+    if (!sel.value && list.length === 1) sel.value = list[0].id;
     sel.hidden = !list.length;
-    $("dc-hook-hint").textContent = list.length ? "" : "No webhooks yet. Add one (a name and its link) to post to Discord.";
+    var mine = list.filter(function (h) { return h.id === board.hookId; })[0];
+    $("dc-hook-hint").textContent = !list.length ? "No webhooks yet. Add one (a name and its link) to post to Discord."
+      : mine ? "This board\u2019s webhook is " + (mine.name || "unnamed") + ". Picking another here is just for this post."
+      : "This board has no webhook set yet. The one you post to will be saved for it.";
     $("dc-manage").textContent = list.length ? "Add or edit webhooks" : "Add a webhook";
   }
   $("dc-manage").addEventListener("click", function () { Settings.open(); });
@@ -566,8 +655,7 @@
   $("dc-form").addEventListener("submit", function (ev) {
     ev.preventDefault();
     var hid = $("dc-hook").value, hk = Settings.hooks.all().filter(function (h) { return h.id === hid; })[0], hook = hk ? hk.url : "";
-    if (!Settings.hooks.valid(hook)) { dcStatus("Add a Discord webhook first. Use “Add or edit webhooks” above.", true); return; }
-    Settings.hooks.setLast(hid);
+    if (!Settings.hooks.valid(hook)) { dcStatus("Pick a webhook first, or use “Add or edit webhooks” above.", true); return; }
     var content = dcText();
     if (!content.trim() && !$("dc-img").checked) { dcStatus("Write a message or attach the picture.", true); return; }
     $("dc-post").disabled = true; dcStatus("Posting…");
@@ -585,6 +673,10 @@
       /* too big for this server: try once more with a smaller file */
       return send(img).then(function (r) { return r.status === 413 && img ? picture(7).then(send) : r; });
     }).then(function (r) {
+      if (r.ok) {
+        var has = Settings.hooks.all().some(function (h) { return h.id === board.hookId && Settings.hooks.valid(h.url); });
+        if (!has) { board.hookId = hid; save(); fillBoardHook(); }
+      }
       if (r.ok) { dcStatus("Posted!"); setTimeout(function () { ddlg.close(); }, 900); return; }
       var why = r.status === 404 || r.status === 401 ? "Discord doesn't recognize that webhook. It may have been deleted, so make a new one."
         : r.status === 429 ? "Discord says to slow down. Try again in a few seconds."

@@ -196,6 +196,12 @@
     ps.forEach(function (x) { var op = el("option", null, x.name); op.value = x.id; pSel.append(op); });
     if (ps.length) pSel.value = ps[0].id;
   }
+  function fillHook(chosen) {
+    var sel = $("f-hook"), list = Settings.fillHookSelect(sel, chosen, "Pick later");
+    if (!chosen && list.length === 1) sel.value = list[0].id;
+  }
+  $("f-hook-add").addEventListener("click", function () { Settings.open(); });
+  window.addEventListener("bingo-hooks", function () { if (dlg.open) fillHook($("f-hook").value); });
   function refresh() {
     var size = curSize(), odd = size % 2 === 1, mode = odd ? curCenter() : "none";
     document.querySelectorAll("input[name=center]").forEach(function (r) { r.disabled = !odd; });
@@ -217,7 +223,7 @@
     $("f-name").value = list ? list.name : "";
     if (list) $("f-saved").value = list.id;
     $("f-save").checked = false; $("f-listname").value = ""; $("f-limit").checked = false; $("f-shuffles").value = 3;
-    refresh(); dlg.showModal(); $("f-name").focus();
+    fillHook(""); refresh(); dlg.showModal(); $("f-name").focus();
   }
   $("new-btn").addEventListener("click", function () { openForm(null); });
   $("cancel").addEventListener("click", function () { dlg.close(); });
@@ -247,7 +253,7 @@
     }
     var b = {
       id: Store.uid(), name: name, size: size, center: mode, centerText: ctext, free: mode === "free", items: items,
-      shape: document.querySelector("input[name=shape]:checked").value, pointsId: $("f-points").value || "",
+      shape: document.querySelector("input[name=shape]:checked").value, pointsId: $("f-points").value || "", hookId: $("f-hook").value,
       cells: Store.buildCells(items, size, mode, ctext), status: "draft", state: {}, createdAt: Date.now()
     };
     if ($("f-limit").checked) { b.shuffleLimit = Math.max(1, Math.min(50, Math.floor(+$("f-shuffles").value) || 3)); b.layouts = [b.cells.slice()]; b.layoutIdx = 0; }

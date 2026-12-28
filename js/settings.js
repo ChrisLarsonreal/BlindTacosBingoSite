@@ -40,6 +40,17 @@ var Settings = (function () {
     save: function (list) { var d = hookData(); d.hooks = list; if (!list.some(function (h) { return h.id === d.last; })) d.last = ""; hookWrite(d); },
     valid: function (url) { return HOOK_RE.test(url || ""); }
   };
+  /* fills a <select> with the saved webhooks; "" means none picked */
+  function fillHookSelect(sel, chosen, noneLabel) {
+    var list = hooks.all().filter(function (h) { return hooks.valid(h.url); });
+    sel.textContent = "";
+    function opt(value, text) { var o = document.createElement("option"); o.value = value; o.textContent = text; sel.append(o); }
+    if (noneLabel) opt("", noneLabel);
+    list.forEach(function (h, i) { opt(h.id, h.name || "Webhook " + (i + 1)); });
+    if (list.some(function (h) { return h.id === chosen; })) sel.value = chosen;
+    else if (noneLabel) sel.value = "";
+    return list;
+  }
 
   var dlg = null;
   var toggles = [
@@ -184,5 +195,5 @@ var Settings = (function () {
     } catch (e) {}
   })();
 
-  return { get: get, set: set, open: open, hooks: hooks };
+  return { get: get, set: set, open: open, hooks: hooks, fillHookSelect: fillHookSelect };
 })();
