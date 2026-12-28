@@ -427,17 +427,19 @@
       return bestUnder(c, max);
     });
   }
-  /* "Chris's Bingo" in white across the top of the red box, shrunk if the name is too long to fit */
+  /* "Chris's Bingo" in white with a navy outline across the top of the red box, shrunk if the name is too long to fit */
   function drawTitle(ctx, text, cx, cy, h, maxW) {
     var font = function (px) { return '800 ' + px + 'px "Bricolage Grotesque", "Trebuchet MS", sans-serif'; };
-    var size = Math.round(h * 0.76);
+    var size = Math.round(h * 0.68);
     ctx.save();
-    ctx.font = font(size);
+    function space(px) { if ("letterSpacing" in ctx) ctx.letterSpacing = (px * 0.09).toFixed(1) + "px"; }   // a little air between letters
+    ctx.font = font(size); space(size);
     var w = ctx.measureText(text).width;
-    if (w > maxW) { size = Math.floor(size * maxW / w); ctx.font = font(size); }
+    if (w > maxW) { size = Math.floor(size * maxW / w); ctx.font = font(size); space(size); }
     ctx.textAlign = "center"; ctx.textBaseline = "alphabetic"; ctx.fillStyle = "#fff";
-    var m = ctx.measureText(text);
-    ctx.fillText(text, cx, cy + ((m.actualBoundingBoxAscent || 0) - (m.actualBoundingBoxDescent || 0)) / 2);
+    var m = ctx.measureText(text), y = cy + ((m.actualBoundingBoxAscent || 0) - (m.actualBoundingBoxDescent || 0)) / 2;
+    ctx.lineJoin = "round"; ctx.lineWidth = size * 0.16; ctx.strokeStyle = "#10243a";
+    ctx.strokeText(text, cx, y); ctx.fillText(text, cx, y);
     ctx.restore();
   }
   /* Draws the board the way the page shows it: cream paper, red frame with a navy outline and shadow,
@@ -452,7 +454,7 @@
     /* The name goes in a header inside the red box, in place of the top padding. It is kept short because
        Discord fits a picture into a set height, so a taller picture means a smaller board. */
     var TITLE = S.name ? S.name + "\u2019s Bingo" : "Bingo";
-    var HEAD = Math.round(frame * 0.075), FH = frame - PAD + HEAD, CH = FH + SH;
+    var HEAD = Math.round(frame * 0.095), FH = frame - PAD + HEAD, CH = FH + SH;
     var gx = n > 1 ? Math.max(GAP, (inner - PAD * 2 - n * TW) / (n - 1)) : 0;
     var gy = n > 1 ? Math.max(GAP, (inner - PAD * 2 - n * TH) / (n - 1)) : 0;
     var fx = M, fy = 0, ox = fx + BORDER + PAD, oy = fy + BORDER + HEAD;
