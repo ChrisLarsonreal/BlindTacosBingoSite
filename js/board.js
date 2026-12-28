@@ -427,23 +427,17 @@
       return bestUnder(c, max);
     });
   }
-  /* "Chris's Bingo" on its own red plate, so it can be read on Discord's dark and light themes */
-  function drawTitle(ctx, text, CW, top, h, shadow, border) {
+  /* "Chris's Bingo" in white across the top of the red box, shrunk if the name is too long to fit */
+  function drawTitle(ctx, text, cx, cy, h, maxW) {
     var font = function (px) { return '800 ' + px + 'px "Bricolage Grotesque", "Trebuchet MS", sans-serif'; };
-    var size = Math.round(h * 0.68), pad = h * 0.55, maxW = CW - h - pad * 2;
+    var size = Math.round(h * 0.76);
     ctx.save();
     ctx.font = font(size);
     var w = ctx.measureText(text).width;
-    if (w > maxW) { size = Math.floor(size * maxW / w); ctx.font = font(size); w = ctx.measureText(text).width; }
-    var pw = w + pad * 2, x = (CW - pw) / 2, r = h * 0.3;
-    ctx.fillStyle = "#10243a"; ctx.beginPath(); ctx.roundRect(x + shadow, top + shadow, pw, h, r); ctx.fill();
-    ctx.fillStyle = "#e5383b"; ctx.strokeStyle = "#10243a"; ctx.lineWidth = border;
-    ctx.beginPath(); ctx.roundRect(x + border / 2, top + border / 2, pw - border, h - border, r); ctx.fill(); ctx.stroke();
-    ctx.textAlign = "center"; ctx.lineJoin = "round";
-    ctx.lineWidth = size * 0.18; ctx.strokeStyle = "#10243a"; ctx.fillStyle = "#fff";
-    ctx.textBaseline = "alphabetic";   // set before measuring, so the letters land in the middle of the plate
-    var m = ctx.measureText(text), y = top + h / 2 + ((m.actualBoundingBoxAscent || 0) - (m.actualBoundingBoxDescent || 0)) / 2;
-    ctx.strokeText(text, CW / 2, y); ctx.fillText(text, CW / 2, y);
+    if (w > maxW) { size = Math.floor(size * maxW / w); ctx.font = font(size); }
+    ctx.textAlign = "center"; ctx.textBaseline = "alphabetic"; ctx.fillStyle = "#fff";
+    var m = ctx.measureText(text);
+    ctx.fillText(text, cx, cy + ((m.actualBoundingBoxAscent || 0) - (m.actualBoundingBoxDescent || 0)) / 2);
     ctx.restore();
   }
   /* Draws the board the way the page shows it: cream paper, red frame with a navy outline and shadow,
@@ -455,13 +449,13 @@
     var SH = Math.round(8 * k), M = SH;   // just enough margin for the shadow
     var inner = Math.max(n * TW + (n - 1) * GAP, n * TH + (n - 1) * GAP) + PAD * 2;   // square inside the border
     var frame = inner + BORDER * 2, CW = frame + M * 2;
-    /* Discord fits a picture into a set height, so anything added on top shrinks the board. The title plate sits
-       over the board's top edge (never over a square) to keep the picture about as tall as the board itself. */
+    /* The name goes in a header inside the red box, in place of the top padding. It is kept short because
+       Discord fits a picture into a set height, so a taller picture means a smaller board. */
     var TITLE = S.name ? S.name + "\u2019s Bingo" : "Bingo";
-    var PH = Math.round(frame * 0.075), LAP = BORDER + Math.round(PAD * 0.6), CH = PH - LAP + frame + SH;
+    var HEAD = Math.round(frame * 0.075), FH = frame - PAD + HEAD, CH = FH + SH;
     var gx = n > 1 ? Math.max(GAP, (inner - PAD * 2 - n * TW) / (n - 1)) : 0;
     var gy = n > 1 ? Math.max(GAP, (inner - PAD * 2 - n * TH) / (n - 1)) : 0;
-    var fx = M, fy = PH - LAP, ox = fx + BORDER + PAD, oy = fy + BORDER + PAD;
+    var fx = M, fy = 0, ox = fx + BORDER + PAD, oy = fy + BORDER + HEAD;
     var cv = document.createElement("canvas"); 
     /* laid out at 240px per square, then drawn up to 3.2 times bigger (4096px at most) so it stays sharp when zoomed in */
     var Z = Math.min(3.2, 4096 / Math.max(CW, CH)); cv.width = Math.floor(CW * Z); cv.height = Math.floor(CH * Z);
@@ -470,9 +464,9 @@
 
     /* transparent background: nothing is painted behind the frame */
     /* frame with offset shadow */
-    ctx.fillStyle = "#10243a"; ctx.beginPath(); ctx.roundRect(fx + SH, fy + SH, frame, frame, FR); ctx.fill();
+    ctx.fillStyle = "#10243a"; ctx.beginPath(); ctx.roundRect(fx + SH, fy + SH, frame, FH, FR); ctx.fill();
     ctx.fillStyle = "#e5383b"; ctx.strokeStyle = "#10243a"; ctx.lineWidth = BORDER;
-    ctx.beginPath(); ctx.roundRect(fx + BORDER / 2, fy + BORDER / 2, frame - BORDER, frame - BORDER, FR - BORDER / 2); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.roundRect(fx + BORDER / 2, fy + BORDER / 2, frame - BORDER, FH - BORDER, FR - BORDER / 2); ctx.fill(); ctx.stroke();
 
     var jobs = board.cells.map(function (t, i) {
       var st0 = board.state[i] || {};
@@ -483,7 +477,7 @@
       ? Promise.all([document.fonts.load('600 20px "DM Sans"'), document.fonts.load('700 20px "DM Sans"'), document.fonts.load('800 20px "Bricolage Grotesque"', TITLE)]).catch(function () {}) : Promise.resolve();
     return Promise.all([Promise.all(jobs), fontReady]).then(function (res) {
       var bmps = res[0];
-      drawTitle(ctx, TITLE, CW, 0, PH, SH, BORDER);
+      drawTitle(ctx, TITLE, CW / 2, fy + BORDER + HEAD / 2, HEAD, frame - PAD * 4);
       board.cells.forEach(function (text, i) {
         var st0 = board.state[i] || {}, green = Store.isGreen(st0), done = Store.isDone(board, i), bmp = bmps[i];
         var free = text === null, label = free ? "FREE" : text, special = free || isCustomCenter(i);
