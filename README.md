@@ -31,6 +31,10 @@ Each board has its own webhook. Pick it when you make the board, or change it un
 
 The picture has a title above the board with your name from Settings.
 
+## Drafts
+
+Previous and Next flip back through earlier layouts before you confirm. Confirm board takes two clicks because it locks the board. To give a draft the new items from a saved list, use Board settings.
+
 ## Swap one square
 
 Tap a square and press "Swap this square" to replace just that one with a random item from the board's list that isn't already on it. It only works while the board is a draft, and not on the free space or a custom middle square. It doesn't count toward a reshuffle limit.

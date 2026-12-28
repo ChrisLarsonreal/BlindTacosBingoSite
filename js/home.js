@@ -3,13 +3,13 @@
   var $ = function (id) { return document.getElementById(id); };
   var dlg = $("dlg");
 
-  function confirmButton(btn, label, onConfirm) {
+  function confirmButton(btn, label, onConfirm, wait) {
     btn.addEventListener("click", function () {
       if (btn.dataset.armed) { onConfirm(); return; }
       btn.dataset.armed = 1; btn.textContent = "Confirm"; btn.classList.add("danger");
       setTimeout(function () {
         if (btn.isConnected) { delete btn.dataset.armed; btn.textContent = label; btn.classList.remove("danger"); }
-      }, 4000);
+      }, wait || 4000);
     });
   }
   function el(tag, cls, text) {
@@ -99,7 +99,7 @@
 
   /* ----- point systems ----- */
   function describeSys(x) {
-    var s = x.tile + " per tile · " + x.bingo + " per bingo · " + x.full + " full board";
+    var s = x.tile + " per square · " + x.bingo + " per bingo · " + x.full + " full board";
     if (x.bonuses && x.bonuses.length) s += " · " + x.bonuses.map(function (b) { return b.name + " " + Store.fmtDelta(b.points); }).join(", ");
     if (x.mediaOn === true && x.media && x.media.length) s += " · " + x.media.map(function (m) { return m.name + " " + m.pts + "/" + m.per + " " + m.unit; }).join(", ");
     return s;
@@ -107,7 +107,7 @@
   function renderPts() {
     var host = $("pts"); host.textContent = "";
     var l = Store.points.all();
-    if (!l.length) { host.append(el("p", "meta", "No point systems yet. Use “Points” to set one up.")); return; }
+    if (!l.length) { host.append(el("p", "meta", "No point systems yet. Use “New point system” to set one up.")); return; }
     l.forEach(function (x) {
       var r = el("div", "list-row");
       var t = el("span"); t.append(el("b", null, x.name), el("span", "meta-inline", " · " + describeSys(x)));
@@ -115,8 +115,12 @@
       var edit = el("button", "btn small", "Edit"); edit.type = "button";
       edit.addEventListener("click", function () { openPtsForm(x); });
       var del = el("button", "btn small", "Delete"); del.type = "button";
-      confirmButton(del, "Delete", function () { Store.points.remove(x.id); renderPts(); renderBoards(); });
-      act.append(edit, del); r.append(t, act); host.append(r);
+      confirmButton(del, "Delete", function () { Store.points.remove(x.id); renderPts(); renderBoards(); }, 8000);
+      var used = Store.boards.all().filter(function (b) { return b.pointsId === x.id; }).map(function (b) { return b.name; });
+      var warn = el("p", "warn", used.length ? "Deleting this removes points from: " + used.join(", ") + ". Click Confirm to delete." : "No boards use this. Click Confirm to delete.");
+      warn.setAttribute("role", "status"); warn.hidden = true;
+      del.addEventListener("click", function () { warn.hidden = false; setTimeout(function () { warn.hidden = true; }, 8000); });
+      act.append(edit, del); r.append(t, act, warn); host.append(r);
     });
   }
   var pdlg = $("pts-dlg"), editingPts = null;
@@ -137,7 +141,7 @@
     var per = inp("number", m ? m.per : 1, "Per how many", "m-per"); per.step = "any"; per.min = "0";
     var unit = inp("text", m ? m.unit : "", "Unit", "m-unit"); unit.placeholder = "episodes"; unit.maxLength = 20;
     var rd = el("select", "m-round"); rd.setAttribute("aria-label", "Rounding");
-    [["down", "Whole only"], ["up", "Round up"]].forEach(function (o) { var op = el("option", null, o[1]); op.value = o[0]; rd.append(op); });
+    [["down", "Round down"], ["up", "Round up"]].forEach(function (o) { var op = el("option", null, o[1]); op.value = o[0]; rd.append(op); });
     rd.value = m && m.round === "up" ? "up" : "down";
     var x = el("button", "btn small", "Remove"); x.type = "button"; x.addEventListener("click", function () { r.remove(); });
     r.append(n, el("span", "meta-inline", "gives"), pts, el("span", "meta-inline", "per"), per, unit, rd, x); return r;
@@ -152,6 +156,7 @@
     $("p-media-on").checked = !!(sys && sys.mediaOn === true); $("media-body").hidden = !$("p-media-on").checked;
     var mrows = $("media-rows"); mrows.textContent = "";
     (sys ? sys.media || [] : Store.defaultMedia()).forEach(function (m) { mrows.append(mediaRow(m)); });
+    $("p-bonus-sec").open = !!(sys && sys.bonuses && sys.bonuses.length); $("p-media-sec").open = $("p-media-on").checked;
     pdlg.showModal(); $("p-name").focus();
   }
   $("new-pts-btn").addEventListener("click", function () { openPtsForm(null); });
@@ -200,7 +205,7 @@
     var sel = $("f-hook"), list = Settings.fillHookSelect(sel, chosen, "Pick later");
     if (!chosen && list.length === 1) sel.value = list[0].id;
   }
-  $("f-hook-add").addEventListener("click", function () { Settings.open(); });
+  $("f-hook-add").addEventListener("click", function () { Settings.open("discord"); });
   window.addEventListener("bingo-hooks", function () { if (dlg.open) fillHook($("f-hook").value); });
   function refresh() {
     var size = curSize(), odd = size % 2 === 1, mode = odd ? curCenter() : "none";
@@ -252,7 +257,7 @@
       Store.lists.save(from && from.name.toLowerCase() === ln.toLowerCase() ? ln : Store.lists.freeName(ln), items);
     }
     var b = {
-      id: Store.uid(), name: name, size: size, center: mode, centerText: ctext, free: mode === "free", items: items,
+      id: Store.uid(), name: name, size: size, center: mode, centerText: ctext, free: mode === "free", items: items, listId: $("f-saved").value,
       shape: document.querySelector("input[name=shape]:checked").value, pointsId: $("f-points").value || "", hookId: $("f-hook").value,
       cells: Store.buildCells(items, size, mode, ctext), status: "draft", state: {}, createdAt: Date.now()
     };
@@ -272,6 +277,7 @@
   function openListForm(list) {
     editingList = list || null;
     $("list-title").textContent = list ? "Edit list" : "New list";
+    $("l-note").hidden = !list;
     $("l-name").value = list ? list.name : "";
     $("l-items").value = list ? list.items.join("\n") : "";
     refreshList(); ldlg.showModal(); $("l-name").focus();

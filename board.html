@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=12">
+<link rel="stylesheet" href="css/style.css?v=13">
 </head>
 <body>
 <div id="page" class="wide">
@@ -88,6 +88,10 @@
   <form class="sheet" method="dialog" onsubmit="return false">
     <h2 id="bs-title">Board settings</h2>
     <div class="field">
+      <label for="bs-name">Board name</label>
+      <input type="text" id="bs-name" maxlength="60" autocomplete="off">
+    </div>
+    <div class="field">
       <label for="shape-sel">Square shape</label>
       <select id="shape-sel"></select>
     </div>
@@ -98,6 +102,11 @@
     <div class="field">
       <label for="hook-sel">Discord webhook</label>
       <select id="hook-sel"></select>
+    </div>
+    <div class="field" id="list-field" hidden>
+      <label for="list-sel">Add new items from a saved list</label>
+      <select id="list-sel"></select>
+      <p class="hint" id="list-msg" role="status"></p>
     </div>
     <fieldset class="field sb-section" id="sb-section">
       <legend>Scoreboarder</legend>
@@ -112,7 +121,7 @@
     <div class="field">
       <label for="sb-pts">Points</label>
       <input type="number" id="sb-pts" step="any">
-      <p class="hint">Filled in from your last points change. You can type a different number.</p>
+      <p class="hint" id="sb-pts-hint"></p>
     </div>
     <div class="field">
       <p class="dc-preview" id="sb-add-text"></p>
@@ -137,6 +146,7 @@
       <label for="dc-hook">Post to</label>
       <select id="dc-hook"></select>
       <p class="hint" id="dc-hook-hint"></p>
+      <div id="dc-setup">
       <div><button class="btn small" type="button" id="dc-manage">Add or edit webhooks</button></div>
       <details class="help">
         <summary>How do I get a webhook?</summary>
@@ -147,6 +157,7 @@
           <li>Paste it above. You need the Manage Webhooks permission in that server, so ask an admin if you don't see Integrations.</li>
         </ol>
       </details>
+      </div>
     </div>
     <p class="hint" id="dc-as"></p>
     <div class="field">
@@ -166,8 +177,8 @@
   </form>
 </dialog>
 
-<script src="js/storage.js?v=12"></script>
-<script src="js/settings.js?v=12"></script>
-<script src="js/board.js?v=12"></script>
+<script src="js/storage.js?v=13"></script>
+<script src="js/settings.js?v=13"></script>
+<script src="js/board.js?v=13"></script>
 </body>
 </html>

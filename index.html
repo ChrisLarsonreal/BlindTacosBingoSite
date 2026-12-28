@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=12">
+<link rel="stylesheet" href="css/style.css?v=13">
 </head>
 <body>
 <header class="hero">
@@ -26,7 +26,7 @@
       </div>
       <div class="actions">
         <button class="btn" id="new-list-btn" type="button">Make a new list</button>
-        <button class="btn" id="new-pts-btn" type="button">Points</button>
+        <button class="btn" id="new-pts-btn" type="button">New point system</button>
         <button class="btn" id="settings-btn" type="button">Settings</button>
         <button class="btn primary" id="new-btn" type="button">Start a new board</button>
       </div>
@@ -34,6 +34,7 @@
   </div>
 </header>
 <main class="wrap">
+  <p class="store-note">Boards are saved only in this browser. To keep a copy, use Settings, then Download backup.</p>
   <section id="boards" aria-live="polite"></section>
 
   <h2 class="section-title">Saved lists</h2>
@@ -128,6 +129,7 @@
       <label for="l-items">Items, one per line</label>
       <textarea id="l-items" placeholder="Neon White&#10;Jusant&#10;Lake"></textarea>
       <p class="hint"><span class="count" id="l-count"></span></p>
+      <p class="hint" id="l-note" hidden>Boards already made from this list don’t change by themselves. On a draft board, use Board settings to add the new items.</p>
     </div>
     <div class="row">
       <button class="btn" type="button" id="l-cancel">Cancel</button>
@@ -144,25 +146,25 @@
       <input type="text" id="p-name" maxlength="60" placeholder="Anime challenge" autocomplete="off">
     </div>
     <div class="numrow">
-      <div class="field"><label for="p-tile">Per tile marked</label><input type="number" id="p-tile" value="1" step="1"></div>
+      <div class="field"><label for="p-tile">Per square marked</label><input type="number" id="p-tile" value="1" step="1"></div>
       <div class="field"><label for="p-bingo">Per bingo</label><input type="number" id="p-bingo" value="5" step="1"></div>
       <div class="field"><label for="p-full">Full board</label><input type="number" id="p-full" value="25" step="1"></div>
     </div>
-    <fieldset class="field">
-      <legend>Bonus options</legend>
-      <p class="hint">Extra points you can add to a tile when you mark it, like “New anime +4” or “Rewatch +2”.</p>
+    <details class="section" id="p-bonus-sec">
+      <summary>Bonus options</summary>
+      <p class="hint">Extra points you can add to a square when you mark it, like “New anime +4” or “Rewatch +2”.</p>
       <div id="bonus-rows"></div>
       <div><button class="btn small" type="button" id="add-bonus">Add a bonus</button></div>
-    </fieldset>
-    <fieldset class="field">
-      <legend>Points for watching and reading</legend>
+    </details>
+    <details class="section" id="p-media-sec">
+      <summary>Points for watching and reading</summary>
       <label class="check"><input type="checkbox" id="p-media-on"><span>Turn on (for challenges about anime, movies, manga and so on)</span></label>
       <div id="media-body" hidden>
-      <p class="hint">Type how much you watched on a square and it adds points. Example: Anime gives 1 point per 1 episode; Movie gives 1 point per 30 minutes (round up); Manga gives 1 point per 5 chapters (whole only).</p>
+      <p class="hint">Type how much you watched on a square and it adds points. Example: Anime gives 1 point per 1 episode; Movie gives 1 point per 30 minutes (round up); Manga gives 1 point per 5 chapters (round down).</p>
       <div id="media-rows"></div>
       <div><button class="btn small" type="button" id="add-media">Add another</button></div>
       </div>
-    </fieldset>
+    </details>
     <div class="row">
       <button class="btn" type="button" id="p-cancel">Cancel</button>
       <button class="btn primary" type="submit">Save point system</button>
@@ -170,8 +172,8 @@
   </form>
 </dialog>
 
-<script src="js/storage.js?v=12"></script>
-<script src="js/settings.js?v=12"></script>
-<script src="js/home.js?v=12"></script>
+<script src="js/storage.js?v=13"></script>
+<script src="js/settings.js?v=13"></script>
+<script src="js/home.js?v=13"></script>
 </body>
 </html>

@@ -57,7 +57,7 @@ var Settings = (function () {
     ["homePhotos", "Show pictures on the home screen", "Turn this off to show completed squares as plain green on your board previews."],
     ["showBonus", "Show bonus tags on squares", "The small tag in a square's corner, like “New anime”."],
     ["showDoneText", "Show the square's text once it's completed", "Turn this off to show only the picture or green on completed squares."],
-    ["showBreakdown", "Show the points breakdown", "The line under your total, like “2 tiles +6 · bonus +6”."],
+    ["showBreakdown", "Show the points breakdown", "The line under your total, like “2 squares +6 · bonus +6”."],
     ["discordImage", "Attach the board picture to Discord posts", "You can still change this each time you post."]
   ];
   function build() {
@@ -69,9 +69,15 @@ var Settings = (function () {
 
     var f = document.createElement("div"); f.className = "field";
     var l = document.createElement("label"); l.setAttribute("for", "set-name"); l.textContent = "Your name";
-    var inp = document.createElement("input"); inp.type = "text"; inp.id = "set-name"; inp.maxLength = 40; inp.autocomplete = "off"; inp.placeholder = "Used in Discord posts";
+    var inp = document.createElement("input"); inp.type = "text"; inp.id = "set-name"; inp.maxLength = 40; inp.autocomplete = "off"; inp.placeholder = "Shown on board pictures and Discord posts";
     inp.addEventListener("input", function () { set({ name: inp.value.trim() }); });
     f.append(l, inp); form.append(f);
+
+    function section(id, title) {
+      var d = document.createElement("details"); d.className = "section"; d.id = id;
+      var sm = document.createElement("summary"); sm.textContent = title; d.append(sm); form.append(d); return d;
+    }
+    var display = section("set-display", "Display"), discord = section("set-discord", "Discord"), backup = section("set-backup", "Backup");
 
     toggles.forEach(function (t) {
       var w = document.createElement("div"); w.className = "field";
@@ -81,7 +87,7 @@ var Settings = (function () {
       var sp = document.createElement("span"); sp.textContent = t[1];
       lab.append(cb, sp);
       var hint = document.createElement("p"); hint.className = "hint"; hint.textContent = t[2];
-      w.append(lab, hint); form.append(w);
+      w.append(lab, hint); (t[0] === "discordImage" ? discord : display).append(w);
     });
 
     var hw = document.createElement("fieldset"); hw.className = "field";
@@ -94,9 +100,9 @@ var Settings = (function () {
       var l = hooks.all(); l.push({ id: "h" + Date.now().toString(36) + Math.floor(Math.random() * 1e3), name: "", url: "" }); hooks.save(l); drawHooks();
       var ins = hrows.querySelectorAll(".hook-row"); ins[ins.length - 1].querySelector("input").focus();
     });
-    hw.append(hl, hh, hrows, hadd); form.append(hw);
+    hw.append(hl, hh, hrows, hadd); discord.prepend(hw); discord.insertBefore(discord.querySelector("summary"), hw);
 
-    form.append(buildBackup());
+    var bk = buildBackup(); bk.querySelector("legend").remove(); backup.append(bk);
 
     var row = document.createElement("div"); row.className = "row";
     var done = document.createElement("button"); done.type = "button"; done.className = "btn primary"; done.textContent = "Done";
@@ -178,8 +184,10 @@ var Settings = (function () {
       r.append(n, u, x, bad); host.append(r);
     });
   }
-  function open() {
+  /* section: "discord" opens straight to the webhooks, otherwise Display is open */
+  function open(section) {
     if (!dlg) build();
+    ["display", "discord", "backup"].forEach(function (k) { document.getElementById("set-" + k).open = k === (section || "display"); });
     var s = get();
     document.getElementById("set-name").value = s.name;
     toggles.forEach(function (t) { document.getElementById("set-" + t[0]).checked = !!s[t[0]]; });

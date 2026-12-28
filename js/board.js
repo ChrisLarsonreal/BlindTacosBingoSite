@@ -33,6 +33,7 @@
       if (!wasDone && nowDone) cs.doneAt = Date.now(); else if (wasDone && !nowDone) delete cs.doneAt;
     }
     var after = Store.stats(board, sys()).total, base = dialogBase !== null ? dialogBase : before;
+    if (after !== before) delete board.sbCopied;
     if (dialogBase !== null || after !== before) board.lastDelta = Math.round((after - base) * 100) / 100;
     if (openIdx !== null && dialogBase !== null) board.lastSquare = openIdx;
     save(); render();
@@ -70,17 +71,19 @@
     var mainb = el("div", "act-group"); act.append(mainb);
     if (!confirmed) {
       var lim = typeof board.shuffleLimit === "number" ? board.shuffleLimit : null;
-      if (lim !== null && !board.layouts) { board.layouts = [board.cells.slice()]; board.layoutIdx = 0; }
+      if (!board.layouts) { board.layouts = [board.cells.slice()]; board.layoutIdx = 0; }
       var used = lim !== null ? board.layouts.length - 1 : 0, left = lim !== null ? Math.max(0, lim - used) : null;
       var rs = el("button", "btn", lim === null ? "Reshuffle" : "Reshuffle (" + left + " left)"); rs.type = "button";
       if (left === 0) { rs.disabled = true; rs.title = "You've used all your reshuffles"; }
       rs.addEventListener("click", function () {
         if (left === 0) return;
         board.cells = Store.buildCells(shufflePool(), board.size, Store.centerMode(board), board.centerText);
-        if (lim !== null) { board.layouts.push(board.cells.slice()); board.layoutIdx = board.layouts.length - 1; }
+        board.layouts.push(board.cells.slice());
+        if (lim === null && board.layouts.length > 50) board.layouts.shift();   // no limit: keep the last 50
+        board.layoutIdx = board.layouts.length - 1;
         save(); render();
       });
-      if (lim !== null && board.layouts.length > 1) {
+      if (board.layouts.length > 1) {
         var nav = el("div", "act-group shuffle-nav");
         function go(d) { board.layoutIdx = board.layoutIdx + d; board.cells = board.layouts[board.layoutIdx].slice(); save(); render(); }
         var pv = el("button", "btn small", "‹ Previous"); pv.type = "button"; pv.disabled = board.layoutIdx <= 0; pv.addEventListener("click", function () { go(-1); });
@@ -89,15 +92,23 @@
         mainb.append(nav);
       }
       var cf = el("button", "btn primary", "Confirm board"); cf.type = "button";
-      cf.addEventListener("click", function () { board.status = "confirmed"; save(); render(); });
+      cf.addEventListener("click", function () {
+        if (!cf.dataset.armed) {
+          cf.dataset.armed = 1; cf.textContent = "Sure? This locks the board";
+          setTimeout(function () { delete cf.dataset.armed; cf.textContent = "Confirm board"; }, 4000);
+          return;
+        }
+        board.status = "confirmed"; delete board.layouts; delete board.layoutIdx; save(); render();
+      });
       mainb.append(rs, cf);
     } else {
       var dc = el("button", "btn primary", "Post to Discord"); dc.type = "button";
       dc.addEventListener("click", openDiscord);
       mainb.append(dc);
       var pts = lastPts();
-      var add = el("button", "btn", "Copy /add" + (pts ? " (" + Store.fmtDelta(pts) + ")" : "")); add.type = "button"; add.id = "sb-add-btn";
-      add.title = "Copy the Scoreboarder command for your last points";
+      var done = !!(pts && board.sbCopied);
+      var add = el("button", "btn", (done ? "Copied \u2713" : "Copy /add") + (pts ? " (" + Store.fmtDelta(pts) + ")" : "")); add.type = "button"; add.id = "sb-add-btn";
+      add.title = done ? "You already copied these points. Press to copy again." : "Copy the Scoreboarder command for your last points";
       add.addEventListener("click", function () {
         if (board.sbName && board.sbUser && lastPts()) copyText(addCmd(lastPts()), add); else openBoardSettings("sb");
       });
@@ -124,7 +135,7 @@
       pb.append(big);
       if (typeof board.lastDelta === "number" && board.lastDelta !== 0)
         pb.append(" ", el("span", "delta " + (board.lastDelta > 0 ? "up" : "down"), "(" + Store.fmtDelta(board.lastDelta) + ")"));
-      var parts = [stats.done + (stats.done === 1 ? " tile +" : " tiles +") + stats.tile];
+      var parts = [stats.done + (stats.done === 1 ? " square +" : " squares +") + stats.tile];
       if (stats.media) parts.push("watched +" + stats.media);
       if (stats.bonus) parts.push("bonus +" + stats.bonus);
       if (stats.lines.length) parts.push(stats.lines.length + (stats.lines.length === 1 ? " bingo +" : " bingos +") + stats.bingoPts);
@@ -132,7 +143,7 @@
       if (S.showBreakdown) pb.append(el("span", "pts-break", parts.join(" · ")));
     }
     var ban = $("banner"); ban.hidden = false; ban.className = "banner";
-    if (!confirmed) ban.textContent = "This board is a draft. Press Reshuffle until you like it, or tap a square to swap just that one. Then press Confirm board. After that you can add photos and mark squares, but not reshuffle the whole board.";
+    if (!confirmed) ban.textContent = "Draft: reshuffle, or tap a square to swap it. Confirm when you’re happy.";
     else if (won.length) { ban.classList.add("win"); ban.textContent = won.length === 1 ? "BINGO!" : "BINGO × " + won.length; }
     else {
       var m = 0, total = 0;
@@ -182,6 +193,11 @@
     all.forEach(function (x) { var o = el("option", null, x.name); o.value = x.id; psel.append(o); });
     psel.value = Store.points.get(board.pointsId) ? board.pointsId : "";
     fillBoardHook();
+    var lists = Store.lists.all(), lsel = $("list-sel");
+    $("list-field").hidden = confirmed || !lists.length;
+    lsel.textContent = "";
+    var pickOne = el("option", null, "Pick a list"); pickOne.value = ""; lsel.append(pickOne);
+    lists.forEach(function (x) { var o = el("option", null, x.name + (x.id === board.listId ? " (used for this board)" : "")); o.value = x.id; lsel.append(o); });
     $("sb-section").hidden = $("img-field").hidden = !confirmed;
   }
   /* which webhook this board posts to */
@@ -194,17 +210,30 @@
   /* focus "sb" jumps to the first Scoreboarder box that still needs something */
   function openBoardSettings(focus) {
     fillBoardSettings(); disarm();
+    $("bs-name").value = board.name; $("list-msg").textContent = "Items you add show up in swaps and reshuffles.";
     $("sb-name").value = board.sbName || ""; $("sb-user").value = board.sbUser || "";
     $("sb-pts").value = lastPts() || "";
     sbMsg(""); sbPreview(); bdlg.showModal();
     if (focus === "sb") (board.sbName ? board.sbUser ? $("sb-pts") : $("sb-user") : $("sb-name")).focus();
   }
+  $("bs-name").addEventListener("input", function () {
+    var name = this.value.trim(); if (!name) return;   // an empty box keeps the old name
+    board.name = name; document.title = name + " · BlindTaco's Bingo Site"; save(); render();
+  });
+  $("list-sel").addEventListener("change", function () {
+    var list = Store.lists.get(this.value); if (!list) return;
+    var have = {};
+    (board.items || []).forEach(function (t) { have[low(t)] = 1; });
+    var fresh = list.items.filter(function (t) { return !have[low(t)]; });
+    board.items = (board.items || []).concat(fresh); board.listId = list.id; save(); render();
+    $("list-msg").textContent = fresh.length ? "Added " + fresh.length + (fresh.length === 1 ? " new item." : " new items.") : "Nothing new in that list.";
+  });
   $("shape-sel").addEventListener("change", function () { board.shape = this.value; save(); render(); });
   $("pts-sel").addEventListener("change", function () {
-    board.pointsId = this.value; board.lastDelta = 0; save(); render(); $("sb-pts").value = ""; sbPreview();
+    board.pointsId = this.value; board.lastDelta = 0; delete board.sbCopied; save(); render(); $("sb-pts").value = ""; sbPreview();
   });
   $("hook-sel").addEventListener("change", function () {
-    if (this.value === "+") { fillBoardHook(); Settings.open(); return; }
+    if (this.value === "+") { fillBoardHook(); Settings.open("discord"); return; }
     board.hookId = this.value; save();
   });
   window.addEventListener("bingo-hooks", fillBoardHook);
@@ -294,7 +323,7 @@
   function openCell(i) {
     openIdx = i; dialogBase = Store.stats(board, sys()).total; swapped = null; $("swap-text").value = "";
     $("cell-title").textContent = isFree(i) ? "Free space" : board.cells[i];
-    $("photo-err").hidden = true;
+    $("photo-err").hidden = true; disarmPhoto();
     syncDialog(); dlg.showModal();
   }
   function syncDialog() {
@@ -464,8 +493,15 @@
     var u = draggedUrl(e.dataTransfer);
     if (u) addFromUrl(u); else photoMsg("That isn't a picture. Try dragging an image.");
   });
+  function disarmPhoto() { var b = $("photo-rm"); delete b.dataset.armed; b.textContent = "Remove photo"; }
   $("photo-rm").addEventListener("click", function () {
-    var i = openIdx, s = st(i); if (!s.photo) return;
+    var i = openIdx, s = st(i), btn = this; if (!s.photo) return;
+    if (!btn.dataset.armed) {
+      btn.dataset.armed = 1; btn.textContent = "Click again to remove";
+      setTimeout(disarmPhoto, 4000);
+      return;
+    }
+    disarmPhoto();
     Store.photos.remove(s.photo); delete urls[s.photo];
     commit(function () { s.photo = null; delete s.pos; }); syncDialog();
   });
@@ -633,14 +669,18 @@
     function failed() { if (!bdlg.open) openBoardSettings("sb"); sbMsg("Couldn\u2019t copy automatically. Select this and copy it: " + text); }
     if (!navigator.clipboard) { failed(); return; }
     navigator.clipboard.writeText(text).then(function () {
+      var mine = lastPts() && text === addCmd(lastPts());
+      if (mine) { board.sbCopied = true; save(); }
       if (bdlg.open) sbMsg("Copied: " + text);
       var was = btn.dataset.label || btn.textContent; btn.dataset.label = was; btn.textContent = "Copied!";
-      setTimeout(function () { btn.textContent = was; delete btn.dataset.label; }, 1500);
+      setTimeout(function () { btn.textContent = was; delete btn.dataset.label; if (mine) render(); }, 1500);
     }, failed);
   }
   function sbMsg(t) { var p = $("sb-msg"); p.hidden = !t; p.textContent = t || ""; }
   function sbPreview() {
     var p = $("sb-pts").value;
+    $("sb-pts-hint").textContent = sys() ? "Filled in from your last points change. You can type a different number."
+      : "This board has no point system, so type the points here, or pick a point system above.";
     $("sb-add-text").textContent = addCmd(p);
     $("sb-copy-add").disabled = !(board.sbName && board.sbUser && p !== "" && +p !== 0);
   }
@@ -680,7 +720,7 @@
     if (latest < 0 && typeof board.lastSquare === "number" && completed(board.lastSquare)) latest = board.lastSquare;
     sel.value = latest >= 0 ? latest : first;
     var nm = Settings.get().name;
-    $("dc-as").textContent = nm ? "Posting as " + nm + ". Change your name in Settings." : "Add your name in Settings so posts say who completed it. For now it will say “Someone”.";
+    $("dc-as").textContent = nm ? "" : "Add your name in Settings so posts say who completed it. For now it will say “Someone”."; $("dc-as").hidden = !!nm;
     $("dc-hook").textContent = "";   // forget what was picked last time
     fillHooks();
     $("dc-img").checked = Settings.get().discordImage;
@@ -693,23 +733,23 @@
     var sel = $("dc-hook"), list = Settings.fillHookSelect(sel, sel.value || board.hookId, "Pick a webhook");
     if (!sel.value && list.length === 1) sel.value = list[0].id;
     sel.hidden = !list.length;
-    var mine = list.filter(function (h) { return h.id === board.hookId; })[0];
+    var mine = list.some(function (h) { return h.id === board.hookId; });
     $("dc-hook-hint").textContent = !list.length ? "No webhooks yet. Add one (a name and its link) to post to Discord."
-      : mine ? "This board\u2019s webhook is " + (mine.name || "unnamed") + ". Picking another here is just for this post."
-      : "This board has no webhook set yet. The one you post to will be saved for it.";
-    $("dc-manage").textContent = list.length ? "Add or edit webhooks" : "Add a webhook";
+      : mine ? "" : "The one you pick will be saved for this board.";
+    $("dc-hook-hint").hidden = !$("dc-hook-hint").textContent;
+    $("dc-setup").hidden = !!list.length;
   }
-  $("dc-manage").addEventListener("click", function () { Settings.open(); });
+  $("dc-manage").addEventListener("click", function () { Settings.open("discord"); });
   window.addEventListener("bingo-hooks", function () { if (ddlg.open) fillHooks(); });
   $("dc-msg").addEventListener("input", function () { dcEdited = true; });
-  window.addEventListener("bingo-settings", function () { if (ddlg.open) { var nm = Settings.get().name; $("dc-as").textContent = nm ? "Posting as " + nm + ". Change your name in Settings." : "Add your name in Settings so posts say who completed it. For now it will say “Someone”."; dcPreview(); } });
+  window.addEventListener("bingo-settings", function () { if (ddlg.open) { var nm = Settings.get().name; $("dc-as").textContent = nm ? "" : "Add your name in Settings so posts say who completed it. For now it will say “Someone”."; $("dc-as").hidden = !!nm; dcPreview(); } });
   $("dc-square").addEventListener("change", dcPreview);
   $("dc-hook").addEventListener("change", function () { dcStatus(""); });
   $("dc-cancel").addEventListener("click", function () { ddlg.close(); });
   $("dc-form").addEventListener("submit", function (ev) {
     ev.preventDefault();
     var hid = $("dc-hook").value, hk = Settings.hooks.all().filter(function (h) { return h.id === hid; })[0], hook = hk ? hk.url : "";
-    if (!Settings.hooks.valid(hook)) { dcStatus("Pick a webhook first, or use “Add or edit webhooks” above.", true); return; }
+    if (!Settings.hooks.valid(hook)) { dcStatus("Pick a webhook first.", true); return; }
     var content = dcText();
     if (!content.trim() && !$("dc-img").checked) { dcStatus("Write a message or attach the picture.", true); return; }
     $("dc-post").disabled = true; dcStatus("Posting…");
