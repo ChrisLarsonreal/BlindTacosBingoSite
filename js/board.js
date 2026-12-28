@@ -230,8 +230,8 @@
   /* ----- swap one square for another item from the board's list ----- */
   var swapped = null;   // the last swap made while the dialog is open, so it can be undone
   function low(t) { return String(t).toLowerCase(); }
-  /* not the free space or the custom middle square, and nothing you've already completed */
-  function swappable(i) { return !isFree(i) && !isCustomCenter(i) && (board.status !== "confirmed" || !completed(i)); }
+  /* drafts only, and not the free space or the custom middle square */
+  function swappable(i) { return board.status !== "confirmed" && !isFree(i) && !isCustomCenter(i); }
   /* items that aren't on the board and weren't swapped off it */
   function spares() {
     var used = {};
@@ -361,7 +361,7 @@
     commit(function () { st(i).amount = v || null; }); showAmt();
   });
   $("m-done").addEventListener("change", function () {
-    var i = openIdx, on = this.checked; commit(function () { st(i).mark = on ? "green" : null; }); showAmt(); syncSwap();
+    var i = openIdx, on = this.checked; commit(function () { st(i).mark = on ? "green" : null; }); showAmt();
   });
   $("photo-in").addEventListener("change", function () {
     var f = this.files[0]; this.value = "";

@@ -33,7 +33,7 @@ The picture has a title above the board with your name from Settings.
 
 ## Swap one square
 
-Tap a square and press "Swap this square" to replace just that one with a random item from the board's list that isn't already on it. It works on drafts and on confirmed boards, but not on completed squares, the free space or a custom middle square. It doesn't count toward a reshuffle limit.
+Tap a square and press "Swap this square" to replace just that one with a random item from the board's list that isn't already on it. It only works while the board is a draft, and not on the free space or a custom middle square. It doesn't count toward a reshuffle limit.
 
 ## Scoreboarder
 
