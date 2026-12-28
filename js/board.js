@@ -430,7 +430,7 @@
   /* "Chris's Bingo" on its own red plate, so it can be read on Discord's dark and light themes */
   function drawTitle(ctx, text, CW, top, h, shadow, border) {
     var font = function (px) { return '800 ' + px + 'px "Bricolage Grotesque", "Trebuchet MS", sans-serif'; };
-    var size = Math.round(h * 0.6), pad = h * 0.55, maxW = CW - top * 2 - pad * 2;
+    var size = Math.round(h * 0.68), pad = h * 0.55, maxW = CW - h - pad * 2;
     ctx.save();
     ctx.font = font(size);
     var w = ctx.measureText(text).width;
@@ -452,18 +452,19 @@
     var S = Settings.get(), ps = sys();
     var n = board.size, TW = 240, TH = Math.round(240 * Store.shapeOf(board).h), k = TW / 160;
     var GAP = Math.round(10 * k), PAD = Math.round(14 * k), BORDER = Math.round(4 * k), FR = Math.round(24 * k), CR = Math.round(10 * k);
-    var SH = Math.round(8 * k), M = Math.round(24 * k);
+    var SH = Math.round(8 * k), M = SH;   // just enough margin for the shadow
     var inner = Math.max(n * TW + (n - 1) * GAP, n * TH + (n - 1) * GAP) + PAD * 2;   // square inside the border
     var frame = inner + BORDER * 2, CW = frame + M * 2;
-    /* title plate above the board, sized from the picture's width so it looks the same on every board size */
+    /* Discord fits a picture into a set height, so anything added on top shrinks the board. The title plate sits
+       over the board's top edge (never over a square) to keep the picture about as tall as the board itself. */
     var TITLE = S.name ? S.name + "\u2019s Bingo" : "Bingo";
-    var PH = Math.round(CW * 0.105), TGAP = Math.round(CW * 0.022), CH = CW + PH + TGAP;
+    var PH = Math.round(frame * 0.075), LAP = BORDER + Math.round(PAD * 0.6), CH = PH - LAP + frame + SH;
     var gx = n > 1 ? Math.max(GAP, (inner - PAD * 2 - n * TW) / (n - 1)) : 0;
     var gy = n > 1 ? Math.max(GAP, (inner - PAD * 2 - n * TH) / (n - 1)) : 0;
-    var fx = M, fy = M + PH + TGAP, ox = fx + BORDER + PAD, oy = fy + BORDER + PAD;
+    var fx = M, fy = PH - LAP, ox = fx + BORDER + PAD, oy = fy + BORDER + PAD;
     var cv = document.createElement("canvas"); 
     /* laid out at 240px per square, then drawn up to 3.2 times bigger (4096px at most) so it stays sharp when zoomed in */
-    var Z = Math.min(3.2, 4096 / CH); cv.width = Math.floor(CW * Z); cv.height = Math.floor(CH * Z);
+    var Z = Math.min(3.2, 4096 / Math.max(CW, CH)); cv.width = Math.floor(CW * Z); cv.height = Math.floor(CH * Z);
     var ctx = cv.getContext("2d"); ctx.scale(Z, Z); ctx.imageSmoothingQuality = "high";
     var FONT = '"DM Sans", system-ui, sans-serif';
 
@@ -482,7 +483,7 @@
       ? Promise.all([document.fonts.load('600 20px "DM Sans"'), document.fonts.load('700 20px "DM Sans"'), document.fonts.load('800 20px "Bricolage Grotesque"', TITLE)]).catch(function () {}) : Promise.resolve();
     return Promise.all([Promise.all(jobs), fontReady]).then(function (res) {
       var bmps = res[0];
-      drawTitle(ctx, TITLE, CW, M, PH, SH, BORDER);
+      drawTitle(ctx, TITLE, CW, 0, PH, SH, BORDER);
       board.cells.forEach(function (text, i) {
         var st0 = board.state[i] || {}, green = Store.isGreen(st0), done = Store.isDone(board, i), bmp = bmps[i];
         var free = text === null, label = free ? "FREE" : text, special = free || isCustomCenter(i);
