@@ -67,34 +67,6 @@
 
     /* header controls */
     var act = $("actions"); act.textContent = "";
-    var pick = el("label", "shape-pick", "Shape "); pick.setAttribute("for", "shape-sel");
-    var sel = el("select"); sel.id = "shape-sel";
-    Object.keys(Store.shapes).forEach(function (k) {
-      var o = el("option", null, Store.shapes[k].label); o.value = k; if ((board.shape || "square") === k) o.selected = true;
-      sel.append(o);
-    });
-    sel.addEventListener("change", function () { board.shape = sel.value; save(); render(); });
-    pick.append(sel);
-    var opts = el("div", "act-group opts"); opts.append(pick); act.append(opts);
-
-    var allPts = Store.points.all();
-    if (allPts.length) {
-      var pp = el("label", "shape-pick", "Points "); pp.setAttribute("for", "pts-sel");
-      var psel = el("select"); psel.id = "pts-sel";
-      var none = el("option", null, "None"); none.value = ""; psel.append(none);
-      allPts.forEach(function (x) { var o = el("option", null, x.name); o.value = x.id; if (board.pointsId === x.id) o.selected = true; psel.append(o); });
-      psel.addEventListener("change", function () { board.pointsId = psel.value; board.lastDelta = 0; save(); render(); });
-      pp.append(psel); opts.append(pp);
-    }
-
-    var hp = el("label", "shape-pick", "Discord "); hp.setAttribute("for", "hook-sel");
-    var hsel = el("select"); hsel.id = "hook-sel"; hp.append(hsel); opts.append(hp);
-    fillBoardHook();
-    hsel.addEventListener("change", function () {
-      if (hsel.value === "+") { Settings.open(); fillBoardHook(); return; }
-      board.hookId = hsel.value; save();
-    });
-
     var mainb = el("div", "act-group"); act.append(mainb);
     if (!confirmed) {
       var lim = typeof board.shuffleLimit === "number" ? board.shuffleLimit : null;
@@ -122,37 +94,26 @@
     } else {
       var dc = el("button", "btn primary", "Post to Discord"); dc.type = "button";
       dc.addEventListener("click", openDiscord);
-      var img = el("button", "btn", "Save as image"); img.type = "button";
-      img.addEventListener("click", saveImage);
-      mainb.append(dc, img);
-      var score = el("div", "act-group"); act.append(score);
+      mainb.append(dc);
       var pts = lastPts();
       var add = el("button", "btn", "Copy /add" + (pts ? " (" + Store.fmtDelta(pts) + ")" : "")); add.type = "button"; add.id = "sb-add-btn";
       add.title = "Copy the Scoreboarder command for your last points";
       add.addEventListener("click", function () {
-        if (board.sbName && board.sbUser && lastPts()) copyText(addCmd(lastPts()), add); else openScore();
+        if (board.sbName && board.sbUser && lastPts()) copyText(addCmd(lastPts()), add); else openBoardSettings("sb");
       });
       var show = el("button", "btn", "Copy /show"); show.type = "button"; show.id = "sb-show-btn";
-      show.addEventListener("click", function () { if (board.sbName) copyText(showCmd(), show); else openScore(); });
-      var ed = el("button", "btn small", "Edit"); ed.type = "button"; ed.id = "sb-edit-btn";
-      ed.setAttribute("aria-label", "Edit Scoreboarder settings"); ed.addEventListener("click", openScore);
-      score.append(add, show, ed);
+      show.addEventListener("click", function () { if (board.sbName) copyText(showCmd(), show); else openBoardSettings("sb"); });
+      mainb.append(add, show);
     }
     var ico = el("div", "act-group icons"); act.append(ico);
     var GEAR = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>';
-    var TRASH = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v6M14 11v6"/></svg>';
+    var bs = el("button", "icon-btn", "Board settings"); bs.type = "button"; bs.id = "bs-btn";
+    bs.addEventListener("click", function () { openBoardSettings(); });
     var setb = el("button", "icon-btn"); setb.type = "button"; setb.innerHTML = GEAR;
-    setb.title = "Settings"; setb.setAttribute("aria-label", "Settings");
+    setb.title = "Site settings"; setb.setAttribute("aria-label", "Site settings");
     setb.addEventListener("click", function () { Settings.open(); });
-    var del = el("button", "icon-btn"); del.type = "button"; del.innerHTML = TRASH;
-    del.title = "Delete board"; del.setAttribute("aria-label", "Delete board");
-    del.addEventListener("click", function () {
-      if (del.dataset.armed) { Store.boards.remove(board.id); location.href = "index.html"; return; }
-      del.dataset.armed = 1; del.classList.add("danger"); del.title = "Click again to delete";
-      del.setAttribute("aria-label", "Click again to confirm deleting this board"); del.dataset.tip = "Click again to delete";
-      setTimeout(function () { if (del.isConnected) { delete del.dataset.armed; del.classList.remove("danger"); del.title = "Delete board"; del.setAttribute("aria-label", "Delete board"); delete del.dataset.tip; } }, 4000);
-    });
-    ico.append(del, setb);
+    ico.append(bs, setb);
+    fillBoardSettings();
 
     /* points bar and banner */
     var stats = Store.stats(board, ps), won = confirmed ? stats.lines : [], winSet = {};
@@ -207,13 +168,54 @@
     });
     fitText();
   }
+  /* ----- board settings dialog ----- */
+  var bdlg = $("bs-dlg");
+  function fillBoardSettings() {
+    var confirmed = board.status === "confirmed", sel = $("shape-sel");
+    sel.textContent = "";
+    Object.keys(Store.shapes).forEach(function (k) { var o = el("option", null, Store.shapes[k].label); o.value = k; sel.append(o); });
+    sel.value = board.shape || "square";
+    var all = Store.points.all(), psel = $("pts-sel");
+    $("pts-field").hidden = !all.length;
+    psel.textContent = "";
+    var none = el("option", null, "None"); none.value = ""; psel.append(none);
+    all.forEach(function (x) { var o = el("option", null, x.name); o.value = x.id; psel.append(o); });
+    psel.value = Store.points.get(board.pointsId) ? board.pointsId : "";
+    fillBoardHook();
+    $("sb-section").hidden = $("img-field").hidden = !confirmed;
+  }
   /* which webhook this board posts to */
   function fillBoardHook() {
-    var sel = $("hook-sel"); if (!sel) return;
+    var sel = $("hook-sel");
     var list = Settings.fillHookSelect(sel, board.hookId, "Not set");
     var add = el("option", null, list.length ? "Add or edit\u2026" : "Add a webhook\u2026"); add.value = "+"; sel.append(add);
   }
+  function disarm() { var d = $("bs-delete"); delete d.dataset.armed; d.textContent = "Delete board"; }
+  /* focus "sb" jumps to the first Scoreboarder box that still needs something */
+  function openBoardSettings(focus) {
+    fillBoardSettings(); disarm();
+    $("sb-name").value = board.sbName || ""; $("sb-user").value = board.sbUser || "";
+    $("sb-pts").value = lastPts() || "";
+    sbMsg(""); sbPreview(); bdlg.showModal();
+    if (focus === "sb") (board.sbName ? board.sbUser ? $("sb-pts") : $("sb-user") : $("sb-name")).focus();
+  }
+  $("shape-sel").addEventListener("change", function () { board.shape = this.value; save(); render(); });
+  $("pts-sel").addEventListener("change", function () {
+    board.pointsId = this.value; board.lastDelta = 0; save(); render(); $("sb-pts").value = ""; sbPreview();
+  });
+  $("hook-sel").addEventListener("change", function () {
+    if (this.value === "+") { fillBoardHook(); Settings.open(); return; }
+    board.hookId = this.value; save();
+  });
   window.addEventListener("bingo-hooks", fillBoardHook);
+  $("img-btn").addEventListener("click", function () { saveImage(); });
+  $("bs-delete").addEventListener("click", function () {
+    if (this.dataset.armed) { Store.boards.remove(board.id); location.href = "index.html"; return; }
+    this.dataset.armed = 1; this.textContent = "Click again to delete";
+    setTimeout(disarm, 4000);
+  });
+  $("bs-done").addEventListener("click", function () { bdlg.close(); });
+
   /* long names get smaller type until the whole name fits in its square */
   function fitText() {
     document.querySelectorAll("#grid .txt").forEach(function (t) {
@@ -557,16 +559,15 @@
   }
 
   /* ----- Scoreboarder: copy the slash commands to paste into Discord ----- */
-  var sdlg = $("sb-dlg");
   function lastPts() { return sys() && typeof board.lastDelta === "number" ? board.lastDelta : 0; }
   function addCmd(pts) { return "/add scoreboard: " + (board.sbName || "") + " user: " + (board.sbUser || "") + " points: " + pts; }
   function showCmd() { return "/show scoreboard: " + (board.sbName || ""); }
   /* copies, and says so on the button; if the browser won't allow it, shows the text to copy by hand */
   function copyText(text, btn) {
-    function failed() { if (!sdlg.open) openScore(); sbMsg("Couldn\u2019t copy automatically. Select this and copy it: " + text); }
+    function failed() { if (!bdlg.open) openBoardSettings("sb"); sbMsg("Couldn\u2019t copy automatically. Select this and copy it: " + text); }
     if (!navigator.clipboard) { failed(); return; }
     navigator.clipboard.writeText(text).then(function () {
-      if (sdlg.open) sbMsg("Copied: " + text);
+      if (bdlg.open) sbMsg("Copied: " + text);
       var was = btn.dataset.label || btn.textContent; btn.dataset.label = was; btn.textContent = "Copied!";
       setTimeout(function () { btn.textContent = was; delete btn.dataset.label; }, 1500);
     }, failed);
@@ -575,22 +576,12 @@
   function sbPreview() {
     var p = $("sb-pts").value;
     $("sb-add-text").textContent = addCmd(p);
-    $("sb-show-text").textContent = showCmd();
     $("sb-copy-add").disabled = !(board.sbName && board.sbUser && p !== "" && +p !== 0);
-    $("sb-copy-show").disabled = !board.sbName;
-  }
-  function openScore() {
-    $("sb-name").value = board.sbName || ""; $("sb-user").value = board.sbUser || "";
-    $("sb-pts").value = lastPts() || "";
-    sbMsg(""); sbPreview(); sdlg.showModal();
-    (board.sbName ? board.sbUser ? $("sb-pts") : $("sb-user") : $("sb-name")).focus();
   }
   $("sb-name").addEventListener("input", function () { board.sbName = this.value.trim(); save(); sbMsg(""); sbPreview(); });
   $("sb-user").addEventListener("input", function () { board.sbUser = this.value.trim(); save(); sbMsg(""); sbPreview(); });
   $("sb-pts").addEventListener("input", function () { sbMsg(""); sbPreview(); });
   $("sb-copy-add").addEventListener("click", function () { copyText(addCmd($("sb-pts").value), this); });
-  $("sb-copy-show").addEventListener("click", function () { copyText(showCmd(), this); });
-  $("sb-done").addEventListener("click", function () { sdlg.close(); });
 
   /* ----- post to Discord (webhook) ----- */
   var DK = "bingo.discord.v1", ddlg = $("dc-dlg");

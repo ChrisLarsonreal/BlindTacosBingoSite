@@ -141,9 +141,6 @@ textarea{min-height:150px;resize:vertical}
 .drop-over{display:none;position:absolute;inset:-3px;z-index:3;place-items:center;padding:8px;text-align:center;border:3px dashed var(--navy);border-radius:14px;background:var(--gold);font:800 1.5rem/1.1 var(--font-display);pointer-events:none}
 .drop.over .drop-over{display:grid}
 @media (hover:none){.drop-tip{display:none}}
-.shape-pick{display:flex;align-items:center;gap:8px;color:#fff;font-weight:700}
-.shape-pick select{width:auto;padding:7px 10px;border-color:#fff;background:#fff;color:var(--navy);font-weight:700}
-
 /* points */
 .pointsbar{display:flex;align-items:baseline;gap:8px 12px;flex-wrap:wrap;margin:0 0 14px;padding:12px 18px;border-radius:14px;border:3px solid var(--navy);background:var(--navy);color:#fff;box-shadow:4px 4px 0 var(--gold)}
 .pts-big{font:800 clamp(1.6rem,4vw,2.4rem)/1 var(--font-display);font-variant-numeric:tabular-nums}
@@ -218,3 +215,8 @@ input[type=number]:focus{border-color:var(--red);outline:none;box-shadow:0 0 0 3
   .cell,.cell.green::after{border-radius:7px}
   .cell .txt{padding:2px}
 }
+
+/* board settings */
+.sb-section{gap:14px;border-top:2px solid var(--line);padding-top:6px}
+.sb-section>legend{font-size:1.1rem}
+.row.spread{justify-content:space-between}

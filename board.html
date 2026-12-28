@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=9">
+<link rel="stylesheet" href="css/style.css?v=10">
 </head>
 <body>
 <div id="page" class="wide">
@@ -73,10 +73,23 @@
   </div>
 </dialog>
 
-<dialog id="sb-dlg" aria-labelledby="sb-title">
+<dialog id="bs-dlg" aria-labelledby="bs-title">
   <form class="sheet" method="dialog" onsubmit="return false">
-    <h2 id="sb-title">Scoreboarder</h2>
-    <p class="hint">Saved for this board only.</p>
+    <h2 id="bs-title">Board settings</h2>
+    <div class="field">
+      <label for="shape-sel">Square shape</label>
+      <select id="shape-sel"></select>
+    </div>
+    <div class="field" id="pts-field">
+      <label for="pts-sel">Point system</label>
+      <select id="pts-sel"></select>
+    </div>
+    <div class="field">
+      <label for="hook-sel">Discord webhook</label>
+      <select id="hook-sel"></select>
+    </div>
+    <fieldset class="field sb-section" id="sb-section">
+      <legend>Scoreboarder</legend>
     <div class="field">
       <label for="sb-name">Scoreboard</label>
       <input type="text" id="sb-name" maxlength="100" placeholder="Anime challenge" autocomplete="off">
@@ -94,12 +107,15 @@
       <p class="dc-preview" id="sb-add-text"></p>
       <div><button class="btn small primary" type="button" id="sb-copy-add">Copy /add</button></div>
     </div>
-    <div class="field">
-      <p class="dc-preview" id="sb-show-text"></p>
-      <div><button class="btn small" type="button" id="sb-copy-show">Copy /show</button></div>
-    </div>
     <p class="hint" id="sb-msg" role="status" hidden></p>
-    <div class="row"><button class="btn primary" type="button" id="sb-done">Done</button></div>
+    </fieldset>
+    <div class="field" id="img-field">
+      <div><button class="btn small" type="button" id="img-btn">Save as image</button></div>
+    </div>
+    <div class="row spread">
+      <button class="btn danger" type="button" id="bs-delete">Delete board</button>
+      <button class="btn primary" type="button" id="bs-done">Done</button>
+    </div>
   </form>
 </dialog>
 
@@ -139,8 +155,8 @@
   </form>
 </dialog>
 
-<script src="js/storage.js?v=9"></script>
-<script src="js/settings.js?v=9"></script>
-<script src="js/board.js?v=9"></script>
+<script src="js/storage.js?v=10"></script>
+<script src="js/settings.js?v=10"></script>
+<script src="js/board.js?v=10"></script>
 </body>
 </html>

@@ -27,13 +27,13 @@ A webhook is used instead of a bot token on purpose: everything on a GitHub Page
 
 The message is filled in for you with your name (from Settings), the square and the board. You can edit it before you post.
 
-Each board has its own webhook. Pick it when you make the board, or use the Discord menu at the top of the board page. Choosing another one in the post window only affects that post.
+Each board has its own webhook. Pick it when you make the board, or change it under Board settings. Choosing another one in the post window only affects that post.
 
 The picture has a title above the board with your name from Settings.
 
 ## Scoreboarder
 
-On a confirmed board, "Copy /add" and "Copy /show" copy the Scoreboarder commands so you can paste them into Discord. The scoreboard and user are saved per board ("Edit" changes them), and the points are your last points change.
+On a confirmed board, "Copy /add" and "Copy /show" copy the Scoreboarder commands so you can paste them into Discord. The scoreboard and user are saved per board (change them under Board settings), and the points are your last points change.
 
 ## Changing the code
 
