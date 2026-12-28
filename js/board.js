@@ -76,7 +76,7 @@
       if (left === 0) { rs.disabled = true; rs.title = "You've used all your reshuffles"; }
       rs.addEventListener("click", function () {
         if (left === 0) return;
-        board.cells = Store.buildCells(board.items, board.size, Store.centerMode(board), board.centerText);
+        board.cells = Store.buildCells(shufflePool(), board.size, Store.centerMode(board), board.centerText);
         if (lim !== null) { board.layouts.push(board.cells.slice()); board.layoutIdx = board.layouts.length - 1; }
         save(); render();
       });
@@ -132,7 +132,7 @@
       if (S.showBreakdown) pb.append(el("span", "pts-break", parts.join(" · ")));
     }
     var ban = $("banner"); ban.hidden = false; ban.className = "banner";
-    if (!confirmed) ban.textContent = "This board is a draft. Press Reshuffle until you like it, then press Confirm board. After you confirm, you can add photos and mark squares, but not reshuffle.";
+    if (!confirmed) ban.textContent = "This board is a draft. Press Reshuffle until you like it, or tap a square to swap just that one. Then press Confirm board. After that you can add photos and mark squares, but not reshuffle the whole board.";
     else if (won.length) { ban.classList.add("win"); ban.textContent = won.length === 1 ? "BINGO!" : "BINGO × " + won.length; }
     else {
       var m = 0, total = 0;
@@ -162,7 +162,7 @@
       var badge = el("span", "badge", "✓"); badge.setAttribute("aria-hidden", "true"); b.append(badge);
       var ct = Store.chipText(ps, s);
       if (ct) b.append(el("span", "chip", ct));
-      if (confirmed) b.addEventListener("click", function () { openCell(i); });
+      if (confirmed || swappable(i)) { b.addEventListener("click", function () { openCell(i); }); if (!confirmed) b.classList.add("tappable"); }
       else b.disabled = true;
       inner.append(b);
     });
@@ -227,10 +227,72 @@
   window.addEventListener("resize", fitText);
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitText);
 
+  /* ----- swap one square for another item from the board's list ----- */
+  var swapped = null;   // the last swap made while the dialog is open, so it can be undone
+  function low(t) { return String(t).toLowerCase(); }
+  /* not the free space or the custom middle square, and nothing you've already completed */
+  function swappable(i) { return !isFree(i) && !isCustomCenter(i) && (board.status !== "confirmed" || !completed(i)); }
+  /* items that aren't on the board and weren't swapped off it */
+  function spares() {
+    var used = {};
+    board.cells.concat(board.dropped || []).forEach(function (t) { if (t !== null) used[low(t)] = 1; });
+    return (board.items || []).filter(function (t) { return !used[low(t)]; });
+  }
+  /* a full reshuffle leaves swapped-off items out too, unless there wouldn't be enough left */
+  function shufflePool() {
+    var out = {};
+    (board.dropped || []).forEach(function (t) { out[low(t)] = 1; });
+    var pool = (board.items || []).filter(function (t) { return !out[low(t)]; });
+    return pool.length >= Store.needed(board.size, Store.centerMode(board)) ? pool : board.items;
+  }
+  function putText(i, text) {
+    board.cells[i] = text;
+    if (board.layouts) board.layouts[board.layoutIdx] = board.cells.slice();   // flipping between layouts keeps the swap
+    $("cell-title").textContent = text;
+  }
+  function swapTo(text) {
+    var i = openIdx, old = board.cells[i];
+    swapped = { i: i, text: old, state: board.state[i], dropped: (board.dropped || []).slice() };
+    board.dropped = swapped.dropped.filter(function (t) { return low(t) !== low(text); }).concat(old);
+    delete board.state[i];
+    if (board.lastSquare === i) delete board.lastSquare;
+    putText(i, text); save(); render(); syncDialog();
+  }
+  function syncSwap() {
+    var can = swappable(openIdx), left = can ? spares() : [];
+    $("swap-wrap").hidden = !can;
+    if (!can) return;
+    $("swap-btn").hidden = !left.length;
+    $("swap-own").hidden = !!left.length;
+    $("swap-hint").textContent = left.length
+      ? "Picks at random from your list. " + left.length + (left.length === 1 ? " item" : " items") + " left to pick from."
+      : "Every item on your list is used up, so type a replacement.";
+    $("swap-undo").hidden = !swapped;
+    if (swapped) $("swap-undo").textContent = "Put back \u201c" + swapped.text + "\u201d";
+  }
+  $("swap-btn").addEventListener("click", function () {
+    var left = spares();
+    if (left.length) swapTo(left[Math.floor(Math.random() * left.length)]);
+  });
+  function useOwn() {
+    var t = $("swap-text").value.trim(); if (!t) return;
+    if (board.cells.some(function (c) { return c !== null && low(c) === low(t); })) { $("swap-hint").textContent = "That's already on the board."; return; }
+    if (!(board.items || []).some(function (c) { return low(c) === low(t); })) board.items = (board.items || []).concat(t);
+    $("swap-text").value = ""; swapTo(t);
+  }
+  $("swap-use").addEventListener("click", useOwn);
+  $("swap-text").addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); useOwn(); } });
+  $("swap-undo").addEventListener("click", function () {
+    if (!swapped || swapped.i !== openIdx) return;
+    board.dropped = swapped.dropped;
+    if (swapped.state) board.state[swapped.i] = swapped.state; else delete board.state[swapped.i];
+    putText(swapped.i, swapped.text); swapped = null; save(); render(); syncDialog();
+  });
+
   /* ----- square dialog ----- */
   var dlg = $("cell-dlg");
   function openCell(i) {
-    openIdx = i; dialogBase = Store.stats(board, sys()).total;
+    openIdx = i; dialogBase = Store.stats(board, sys()).total; swapped = null; $("swap-text").value = "";
     $("cell-title").textContent = isFree(i) ? "Free space" : board.cells[i];
     $("photo-err").hidden = true;
     syncDialog(); dlg.showModal();
@@ -264,6 +326,10 @@
         seg.append(r, l);
       });
     }
+    /* a draft square can only be swapped */
+    if (board.status !== "confirmed") $("drop").hidden = $("done-wrap").hidden = bw.hidden = $("media-wrap").hidden = true;
+    else $("drop").hidden = false;
+    syncSwap();
   }
   function syncMedia() {
     var s = st(openIdx), ps = sys(), free = isFree(openIdx), has = (!free || !!s.photo) && ps && ps.mediaOn === true && ps.media && ps.media.length;
@@ -295,7 +361,7 @@
     commit(function () { st(i).amount = v || null; }); showAmt();
   });
   $("m-done").addEventListener("change", function () {
-    var i = openIdx, on = this.checked; commit(function () { st(i).mark = on ? "green" : null; }); showAmt();
+    var i = openIdx, on = this.checked; commit(function () { st(i).mark = on ? "green" : null; }); showAmt(); syncSwap();
   });
   $("photo-in").addEventListener("change", function () {
     var f = this.files[0]; this.value = "";
@@ -383,7 +449,7 @@
   /* a missed drop does nothing, instead of the browser leaving the board to open the picture */
   window.addEventListener("dragover", function (e) {
     if (!isPhotoDrag(e)) return;
-    var over = dlg.open && sheet.contains(e.target);
+    var over = dlg.open && board.status === "confirmed" && sheet.contains(e.target);
     e.preventDefault(); e.dataTransfer.dropEffect = over ? "copy" : "none"; showDrop(over);
   });
   window.addEventListener("dragleave", function (e) { if (!e.relatedTarget) showDrop(false); });
@@ -391,7 +457,7 @@
     showDrop(false);
     if (!isPhotoDrag(e)) return;
     e.preventDefault();
-    if (!dlg.open || !sheet.contains(e.target)) return;
+    if (!dlg.open || board.status !== "confirmed" || !sheet.contains(e.target)) return;
     var fs = Array.from(e.dataTransfer.files), f = fs.filter(function (x) { return /^image\//.test(x.type); })[0] || fs[0];
     dropTurn++;
     if (f) { addPhoto(f); return; }

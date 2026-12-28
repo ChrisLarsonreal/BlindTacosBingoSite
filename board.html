@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=10">
+<link rel="stylesheet" href="css/style.css?v=11">
 </head>
 <body>
 <div id="page" class="wide">
@@ -69,6 +69,17 @@
         <span class="hint" id="amt-pts"></span>
       </div>
     </fieldset>
+    <div class="field" id="swap-wrap" hidden>
+      <div class="actions">
+        <button class="btn small" type="button" id="swap-btn">Swap this square</button>
+        <button class="btn small" type="button" id="swap-undo" hidden></button>
+      </div>
+      <div class="swap-own" id="swap-own" hidden>
+        <input type="text" id="swap-text" maxlength="80" placeholder="Replacement" autocomplete="off" aria-label="Replacement">
+        <button class="btn small" type="button" id="swap-use">Use it</button>
+      </div>
+      <p class="hint" id="swap-hint" role="status"></p>
+    </div>
     <div class="row"><button class="btn primary" type="button" id="cell-done">Done</button></div>
   </div>
 </dialog>
@@ -155,8 +166,8 @@
   </form>
 </dialog>
 
-<script src="js/storage.js?v=10"></script>
-<script src="js/settings.js?v=10"></script>
-<script src="js/board.js?v=10"></script>
+<script src="js/storage.js?v=11"></script>
+<script src="js/settings.js?v=11"></script>
+<script src="js/board.js?v=11"></script>
 </body>
 </html>

@@ -220,3 +220,8 @@ input[type=number]:focus{border-color:var(--red);outline:none;box-shadow:0 0 0 3
 .sb-section{gap:14px;border-top:2px solid var(--line);padding-top:6px}
 .sb-section>legend{font-size:1.1rem}
 .row.spread{justify-content:space-between}
+
+/* swap one square */
+.cell.tappable{cursor:pointer}
+.cell.tappable:hover{box-shadow:inset 0 0 0 4px var(--teal)}
+.swap-own{display:flex;gap:8px;align-items:center}
